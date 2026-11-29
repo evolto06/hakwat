@@ -24,8 +24,14 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
     : super(executor ?? driftDatabase(name: 'hakwat'));
 
+  /// Bump this with every structure change, then run
+  /// `dart run drift_dev make-migrations` and fill in the new step.
   @override
   int get schemaVersion => 2;
+
+  /// The first version whose data is kept on upgrade. Anything older came
+  /// from feature work, held only mock data, and is rebuilt from scratch.
+  static const firstMigratedVersion = 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -33,14 +39,24 @@ class AppDatabase extends _$AppDatabase {
       await m.createAll();
       await seedLibrary();
     },
-    // Feature-work policy: a structure change wipes the database, and the mock
-    // data is loaded again. Real migrations are part of the release work.
     onUpgrade: (m, from, to) async {
-      for (final entity in allSchemaEntities.toList().reversed) {
-        await m.drop(entity);
+      if (from < firstMigratedVersion) {
+        for (final entity in allSchemaEntities.toList().reversed) {
+          await m.drop(entity);
+        }
+        await m.createAll();
+        await seedLibrary();
+        return;
       }
-      await m.createAll();
-      await seedLibrary();
+      // Step migrations from version 2 onwards go here, written with the
+      // `stepByStep` helper that make-migrations generates in
+      // database.steps.dart. Until then no upgrade from 2 exists, so a
+      // version change without a step fails loudly instead of silently
+      // opening a database whose tables don't match the code.
+      throw UnsupportedError(
+        'No migration from schema version $from to $to. '
+        'Add a step in AppDatabase.migration.',
+      );
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
