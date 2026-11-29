@@ -64,12 +64,12 @@ void main() {
   testWidgets('empty states on a fresh install', (tester) async {
     await pumpApp(tester, loadMock: false);
     expect(find.text('No workouts yet'), findsOneWidget);
-    expect(find.text('Start Workout'), findsOneWidget);
+    expect(find.text('Start workout'), findsOneWidget);
 
     await tester.tap(find.text('Routines'));
     await settle(tester);
     expect(find.text('No routines yet'), findsOneWidget);
-    expect(find.text('Start Workout'), findsOneWidget);
+    expect(find.text('Start workout'), findsOneWidget);
     await closeApp(tester, db);
   });
 
@@ -79,13 +79,14 @@ void main() {
     expect(find.text('October 2026'), findsOneWidget);
     expect(find.text('8 workouts'), findsOneWidget);
     expect(find.text('Tonys Upper Minimalist'), findsOneWidget);
-    expect(find.text('2x Tony Machine Fly'), findsWidgets);
-    expect(find.text('1x Tonys Cable Lat Raise'), findsWidgets);
-    expect(find.text('107 min'), findsOneWidget);
-    expect(find.text('33 min'), findsOneWidget);
-    expect(find.text('FRI'), findsWidgets);
+    expect(find.text('In progress'), findsOneWidget);
+    expect(logLine(2, 'Tony Machine Fly'), findsWidgets);
+    expect(logLine(1, 'Tonys Cable Lat Raise'), findsWidgets);
+    expect(find.textContaining('107 min'), findsOneWidget);
+    expect(find.textContaining('33 min'), findsOneWidget);
+    expect(find.text('Fri'), findsWidgets);
     expect(find.text('30'), findsWidgets);
-    expect(find.text('Resume Workout'), findsOneWidget);
+    expect(find.text('Resume workout'), findsOneWidget);
     await closeApp(tester, db);
   });
 
@@ -164,8 +165,9 @@ void main() {
     await pumpApp(tester);
     await tester.tap(find.text('Statistics'));
     await settle(tester);
-    expect(find.text('Overall Statistics'), findsOneWidget);
-    expect(find.text('Number of Workouts'), findsOneWidget);
+    expect(find.text('Volume this week'), findsOneWidget);
+    expect(find.text('Overall'), findsOneWidget);
+    expect(find.text('Number of workouts'), findsOneWidget);
     expect(find.text('Bodyweight'), findsOneWidget);
     expect(find.byIcon(Icons.lock), findsNothing);
     expect(find.byIcon(Icons.chevron_right), findsWidgets);
@@ -180,7 +182,7 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester);
-    await tester.tap(find.text('Resume Workout'));
+    await tester.tap(find.text('Resume workout'));
     await settle(tester);
 
     expect(find.text('Tonys Upper Minimalist'), findsOneWidget);
@@ -220,8 +222,8 @@ void main() {
     await tester.tap(find.text('Finish').last);
     await settle(tester);
 
-    expect(find.text('Start Workout'), findsOneWidget);
-    expect(find.text('2x Tonys Cable Lat Raise'), findsOneWidget);
+    expect(find.text('Start workout'), findsOneWidget);
+    expect(logLine(2, 'Tonys Cable Lat Raise'), findsOneWidget);
     await closeApp(tester, db);
   });
 
@@ -241,7 +243,7 @@ void main() {
 
   testWidgets('each exercise logs in its own unit, or by pin', (tester) async {
     await pumpApp(tester);
-    await tester.tap(find.text('Resume Workout'));
+    await tester.tap(find.text('Resume workout'));
     await settle(tester);
 
     Finder inCard(String title, Finder finder) => find.descendant(
@@ -276,7 +278,7 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester);
-    await tester.tap(find.text('Resume Workout'));
+    await tester.tap(find.text('Resume workout'));
     await settle(tester);
 
     const pushdown = 'Tonys Straight Bar Pushdown · Tonys Gym';
@@ -403,6 +405,18 @@ void main() {
     await closeApp(tester, db);
   });
 }
+
+/// A line on a log card: the completed set count beside the exercise name.
+Finder logLine(int sets, String exercise) => find.ancestor(
+  of: find.text(exercise),
+  matching: find.byWidgetPredicate(
+    (w) =>
+        w is Row &&
+        w.children.length == 2 &&
+        w.children.first is SizedBox &&
+        ((w.children.first as SizedBox).child as Text?)?.data == '$sets',
+  ),
+);
 
 /// Lets database work on real timers finish, then runs the resulting frames.
 /// The workout clock ticks forever, so `pumpAndSettle` would never return.
