@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/providers.dart';
 import '../../app/theme.dart';
+import '../../core/widgets.dart';
 import '../../data/workout_repository.dart';
 
 /// Starts a workout from a routine and opens it. If one is already open, that
@@ -30,7 +31,8 @@ Future<void> _startAndOpen(
   if (context.mounted) context.push('/workout/$id');
 }
 
-/// Reads "Start Workout" when nothing is open and "Resume Workout" otherwise.
+/// A full-width bar above the tabs. It reads "Start workout" when nothing is
+/// open, and "Resume workout" with the running clock otherwise.
 class WorkoutButton extends ConsumerWidget {
   const WorkoutButton({super.key});
 
@@ -38,23 +40,58 @@ class WorkoutButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final open = ref.watch(openWorkoutProvider);
     final workout = open.value;
-    return FloatingActionButton.extended(
-      heroTag: null,
-      icon: const Icon(Icons.keyboard_arrow_up),
-      label: Text(workout == null ? 'Start Workout' : 'Resume Workout'),
-      onPressed: () {
-        if (workout != null) {
-          context.push('/workout/${workout.id}');
-        } else {
-          showModalBottomSheet<void>(
-            context: context,
-            isScrollControlled: true,
-            useRootNavigator: true,
-            showDragHandle: true,
-            builder: (_) => const _StartSheet(),
-          );
-        }
-      },
+    final label = archivo(size: 16, weight: 700, color: AppColors.onAccent);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: SizedBox(
+        width: double.infinity,
+        height: 56,
+        child: Material(
+          color: AppColors.accent,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(AppRadii.card),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () {
+              if (workout != null) {
+                context.push('/workout/${workout.id}');
+              } else {
+                showModalBottomSheet<void>(
+                  context: context,
+                  isScrollControlled: true,
+                  useRootNavigator: true,
+                  showDragHandle: true,
+                  builder: (_) => const _StartSheet(),
+                );
+              }
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      workout == null ? 'Start workout' : 'Resume workout',
+                      style: label,
+                    ),
+                  ),
+                  if (workout == null)
+                    const Icon(
+                      Icons.keyboard_arrow_up_rounded,
+                      color: AppColors.onAccent,
+                    )
+                  else
+                    ElapsedClock(
+                      start: workout.startedAt,
+                      style: AppText.numeral(26, color: AppColors.onAccent),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -78,18 +115,29 @@ class _StartSheet extends ConsumerWidget {
       ),
       child: ListView(
         shrinkWrap: true,
-        padding: const EdgeInsets.only(bottom: 24),
+        padding: const EdgeInsets.fromLTRB(0, 0, 0, 24),
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Text(
+              'Start workout',
+              style: AppText.display.copyWith(fontSize: 34),
+            ),
+          ),
           ListTile(
-            leading: const Icon(Icons.add, color: AppColors.accent),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+            leading: const Icon(Icons.add_rounded, color: AppColors.accent),
             title: const Text('Empty workout'),
             onTap: () =>
                 start(ref.read(workoutRepositoryProvider).startEmpty),
           ),
-          if (routines.isNotEmpty) const Divider(),
+          if (routines.isNotEmpty)
+            const SectionHeader('From a routine'),
           for (final routine in routines)
             ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 20),
               title: Text(routine.name),
+              trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => start(
                 () => ref
                     .read(workoutRepositoryProvider)

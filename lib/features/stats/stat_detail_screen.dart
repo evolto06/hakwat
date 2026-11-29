@@ -43,7 +43,7 @@ class _OverallStatScreenState extends ConsumerState<OverallStatScreen> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
         children: [
           _PeriodPicker(
             period: _period,
@@ -108,7 +108,7 @@ class _CategoryStatScreenState extends ConsumerState<CategoryStatScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(widget.category)),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
         children: [
           _PeriodPicker(
             period: _period,
@@ -150,32 +150,31 @@ class _CategoryStatScreenState extends ConsumerState<CategoryStatScreen> {
             isLine: false,
           ),
           const SizedBox(height: 24),
-          const Text(
-            'Best sets',
-            style: TextStyle(
-              color: AppColors.textSecondary,
-              fontWeight: FontWeight.w500,
-            ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Text('Best sets', style: AppText.sectionLabel),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           if (stats.bestSets.isEmpty)
-            const Text(
-              'No completed sets in this category yet.',
-              style: TextStyle(color: AppColors.textSecondary),
-            ),
-          for (final best in stats.bestSets)
             Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Row(
-                children: [
-                  Expanded(child: Text(best.exerciseName)),
-                  const SizedBox(width: 12),
-                  Text(
-                    '${formatLoad(best.pin == null ? best.weightKg : null, best.pin, unitForMode(best.weightMode, unit))} '
-                    '× ${best.reps}',
-                    style: const TextStyle(color: AppColors.textSecondary),
-                  ),
-                ],
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Text(
+                'No completed sets in this category yet.',
+                style: archivo(color: AppColors.textSecondary),
+              ),
+            ),
+          for (final (index, best) in stats.bestSets.indexed)
+            GroupedTile(
+              index: index,
+              count: stats.bestSets.length,
+              title: Text(best.exerciseName),
+              trailing: Padding(
+                padding: const EdgeInsets.only(left: 12, right: 8),
+                child: Text(
+                  '${formatLoad(best.pin == null ? best.weightKg : null, best.pin, unitForMode(best.weightMode, unit))} '
+                  '× ${best.reps}',
+                  style: AppText.numeral(22),
+                ),
               ),
             ),
         ],
@@ -211,23 +210,30 @@ class _TileRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        for (final tile in tiles)
+        for (final (index, tile) in tiles.indexed) ...[
+          if (index > 0) const SizedBox(width: 8),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  tile.caption,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSecondary,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+              decoration: const BoxDecoration(
+                color: AppColors.card,
+                borderRadius: BorderRadius.all(AppRadii.card),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(tile.caption, style: AppText.meta),
+                  const SizedBox(height: 4),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(tile.value, style: AppText.numeral(28)),
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(tile.value, style: const TextStyle(fontSize: 22)),
-              ],
+                ],
+              ),
             ),
           ),
+        ],
       ],
     );
   }
@@ -250,30 +256,24 @@ class _ChartCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 16, 16, 12),
-      decoration: BoxDecoration(
+      decoration: const BoxDecoration(
         color: AppColors.card,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.all(AppRadii.card),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
             padding: const EdgeInsets.only(left: 4, bottom: 16),
-            child: Text(
-              caption,
-              style: const TextStyle(
-                fontSize: 13,
-                color: AppColors.textSecondary,
-              ),
-            ),
+            child: Text(caption, style: AppText.meta),
           ),
           SizedBox(
             height: 240,
             child: !_hasData
-                ? const Center(
+                ? Center(
                     child: Text(
                       'No data for this period',
-                      style: TextStyle(color: AppColors.textSecondary),
+                      style: archivo(color: AppColors.textSecondary),
                     ),
                   )
                 : isLine
@@ -286,7 +286,7 @@ class _ChartCard extends StatelessWidget {
   }
 }
 
-const _axisStyle = TextStyle(fontSize: 10, color: AppColors.textSecondary);
+final _axisStyle = archivo(size: 11, color: AppColors.textSecondary, tabular: true);
 
 String _compact(double value) {
   if (value.abs() >= 1000) return NumberFormat.compact().format(value);
@@ -359,7 +359,7 @@ FlGridData _grid(double? interval) => FlGridData(
   drawVerticalLine: false,
   horizontalInterval: interval,
   getDrawingHorizontalLine: (_) =>
-      const FlLine(color: AppColors.navPill, strokeWidth: 1),
+      const FlLine(color: AppColors.rail, strokeWidth: 1, dashArray: [3, 4]),
 );
 
 class _BarChart extends StatelessWidget {
@@ -386,10 +386,10 @@ class _BarChart extends StatelessWidget {
         titlesData: _titles(points, interval),
         barTouchData: BarTouchData(
           touchTooltipData: BarTouchTooltipData(
-            getTooltipColor: (_) => AppColors.navPill,
+            getTooltipColor: (_) => AppColors.rail,
             getTooltipItem: (group, _, rod, _) => BarTooltipItem(
               '${points[group.x].label}\n${_compact(rod.toY)}',
-              const TextStyle(color: AppColors.textPrimary, fontSize: 12),
+              archivo(size: 13, weight: 650, color: AppColors.textPrimary),
             ),
           ),
         ),
@@ -402,9 +402,7 @@ class _BarChart extends StatelessWidget {
                   toY: point.value ?? 0,
                   width: barWidth,
                   color: AppColors.accent,
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(4),
-                  ),
+                  borderRadius: const BorderRadius.all(AppRadii.plate),
                 ),
               ],
             ),
@@ -448,12 +446,12 @@ class _LineChart extends StatelessWidget {
         titlesData: _titles(points, interval),
         lineTouchData: LineTouchData(
           touchTooltipData: LineTouchTooltipData(
-            getTooltipColor: (_) => AppColors.navPill,
+            getTooltipColor: (_) => AppColors.rail,
             getTooltipItems: (touched) => [
               for (final spot in touched)
                 LineTooltipItem(
                   '${points[spot.x.toInt()].label}\n${_compact(spot.y)}',
-                  const TextStyle(color: AppColors.textPrimary, fontSize: 12),
+                  archivo(size: 13, weight: 650, color: AppColors.textPrimary),
                 ),
             ],
           ),
@@ -464,7 +462,14 @@ class _LineChart extends StatelessWidget {
             color: AppColors.accent,
             barWidth: 3,
             isCurved: false,
-            dotData: const FlDotData(show: true),
+            dotData: FlDotData(
+              getDotPainter: (_, _, _, _) => FlDotCirclePainter(
+                radius: 4,
+                color: AppColors.accent,
+                strokeWidth: 2,
+                strokeColor: AppColors.card,
+              ),
+            ),
           ),
         ],
       ),

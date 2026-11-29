@@ -32,12 +32,12 @@ class RoutinePreviewScreen extends ConsumerWidget {
       ),
       body: exercises.isEmpty
           ? const EmptyState(
-              icon: Icons.fitness_center,
+              icon: Icons.layers_outlined,
               title: 'No exercises',
               message: 'Edit this routine to add exercises.',
             )
           : ListView.builder(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
               itemCount: exercises.length,
               itemBuilder: (context, index) {
                 final item = exercises[index];
@@ -54,9 +54,15 @@ class RoutinePreviewScreen extends ConsumerWidget {
                   subtitle: Text(item.exercise.category),
                   trailing: Padding(
                     padding: const EdgeInsets.only(right: 8),
-                    child: Text(
-                      '$sets ${sets == 1 ? 'set' : 'sets'}',
-                      style: const TextStyle(color: AppColors.textSecondary),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Text('$sets', style: AppText.numeral(22)),
+                        const SizedBox(width: 4),
+                        Text(sets == 1 ? 'set' : 'sets', style: AppText.meta),
+                      ],
                     ),
                   ),
                 );
@@ -64,10 +70,16 @@ class RoutinePreviewScreen extends ConsumerWidget {
             ),
       bottomNavigationBar: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
           child: FilledButton(
             style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(52),
+              minimumSize: const Size.fromHeight(56),
+              textStyle: archivo(size: 16, weight: 700),
+              disabledBackgroundColor: AppColors.card,
+              disabledForegroundColor: AppColors.textSecondary,
+              shape: const RoundedRectangleBorder(
+                borderRadius: BorderRadius.all(AppRadii.card),
+              ),
             ),
             onPressed: hasOpenWorkout || detail == null
                 ? null
@@ -75,7 +87,7 @@ class RoutinePreviewScreen extends ConsumerWidget {
             child: Text(
               hasOpenWorkout
                   ? 'Finish your open workout first'
-                  : 'Start Workout',
+                  : 'Start workout',
             ),
           ),
         ),

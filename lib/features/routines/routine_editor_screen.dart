@@ -152,7 +152,7 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
             : Column(
                 children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
                     child: TextField(
                       controller: _name,
                       textCapitalization: TextCapitalization.words,
@@ -169,7 +169,7 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
                   ),
                   Expanded(
                     child: ReorderableListView.builder(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
                       buildDefaultDragHandles: false,
                       itemCount: _items.length,
                       onReorderItem: (from, to) => setState(() {
@@ -181,9 +181,9 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
                         return Container(
                           key: item.key,
                           margin: const EdgeInsets.only(bottom: 8),
-                          decoration: BoxDecoration(
+                          decoration: const BoxDecoration(
                             color: AppColors.card,
-                            borderRadius: BorderRadius.circular(16),
+                            borderRadius: BorderRadius.all(AppRadii.card),
                           ),
                           child: Row(
                             children: [
@@ -203,23 +203,25 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
                                     item.exercise.name,
                                     gymNames[item.exercise.gymId],
                                   ),
+                                  style: archivo(size: 15, weight: 600),
                                 ),
                               ),
                               IconButton(
-                                icon: const Icon(Icons.remove),
+                                icon: const Icon(Icons.remove_rounded),
                                 tooltip: 'Fewer sets',
                                 visualDensity: VisualDensity.compact,
                                 onPressed: () => _changeSets(item, -1),
                               ),
                               SizedBox(
-                                width: 20,
+                                width: 24,
                                 child: Text(
                                   '${item.targetSets}',
                                   textAlign: TextAlign.center,
+                                  style: AppText.numeral(24),
                                 ),
                               ),
                               IconButton(
-                                icon: const Icon(Icons.add),
+                                icon: const Icon(Icons.add_rounded),
                                 tooltip: 'More sets',
                                 visualDensity: VisualDensity.compact,
                                 onPressed: () => _changeSets(item, 1),
@@ -242,12 +244,15 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
                   SafeArea(
                     top: false,
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
                       child: OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
-                          minimumSize: const Size.fromHeight(48),
+                          minimumSize: const Size.fromHeight(52),
+                          shape: const RoundedRectangleBorder(
+                            borderRadius: BorderRadius.all(AppRadii.card),
+                          ),
                         ),
-                        icon: const Icon(Icons.add),
+                        icon: const Icon(Icons.add_rounded),
                         label: const Text('Add exercises'),
                         onPressed: _addExercises,
                       ),

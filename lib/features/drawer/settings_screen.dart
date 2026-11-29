@@ -53,7 +53,7 @@ class SettingsScreen extends ConsumerWidget {
                   ? settings.pinIncrementLb
                   : defaultPinIncrementLb,
               underline: const SizedBox.shrink(),
-              dropdownColor: AppColors.navPill,
+              dropdownColor: AppColors.field,
               items: [
                 for (final lb in _pinOptions)
                   DropdownMenuItem(value: lb, child: Text('$lb lb')),
@@ -70,7 +70,7 @@ class SettingsScreen extends ConsumerWidget {
                   ? settings.restSeconds
                   : 90,
               underline: const SizedBox.shrink(),
-              dropdownColor: AppColors.navPill,
+              dropdownColor: AppColors.field,
               items: [
                 for (final seconds in _restOptions)
                   DropdownMenuItem(

@@ -177,6 +177,17 @@ class _WorkoutEditorScreenState extends ConsumerState<WorkoutEditorScreen> {
     _repo.reorderExercises(ids);
   }
 
+  /// `6:00 PM` today, `Fri, Oct 30, 6:00 PM` on any other day.
+  static String _startLabel(DateTime local) {
+    final now = DateTime.now();
+    final today =
+        local.year == now.year &&
+        local.month == now.month &&
+        local.day == now.day;
+    final time = DateFormat.jm().format(local);
+    return today ? time : '${DateFormat.MMMEd().format(local)}, $time';
+  }
+
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(workoutDetailProvider(widget.workoutId));
@@ -199,37 +210,36 @@ class _WorkoutEditorScreenState extends ConsumerState<WorkoutEditorScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: 64,
         leading: IconButton(
-          icon: Icon(isOpen ? Icons.keyboard_arrow_down : Icons.arrow_back),
+          icon: Icon(
+            isOpen
+                ? Icons.keyboard_arrow_down_rounded
+                : Icons.arrow_back_rounded,
+          ),
           tooltip: 'Back',
           onPressed: () => context.pop(),
         ),
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              workout.nameSnapshot,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 18),
-            ),
-            if (isOpen)
-              _ElapsedClock(start: workout.startedAt)
-            else
-              Text(
-                'Editing past workout',
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-          ],
-        ),
+        centerTitle: true,
+        title: isOpen
+            ? ElapsedClock(
+                start: workout.startedAt,
+                style: AppText.numeral(32, color: AppColors.textPrimary),
+              )
+            : Text('Edit workout', style: archivo(size: 17, weight: 650)),
         actions: [
           if (isOpen)
-            TextButton(
-              onPressed: () => _finish(detail),
-              child: const Text('Finish'),
+            Padding(
+              padding: const EdgeInsets.only(left: 4),
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 40),
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  shape: const StadiumBorder(),
+                ),
+                onPressed: () => _finish(detail),
+                child: const Text('Finish'),
+              ),
             ),
           PopupMenuButton<void>(
             tooltip: 'More',
@@ -257,15 +267,23 @@ class _WorkoutEditorScreenState extends ConsumerState<WorkoutEditorScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(12, 4, 12, 32),
         children: [
-          if (!isOpen)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-              child: Text(
-                '${DateFormat.yMMMEd().format(workout.startedAt.toLocal())}, '
-                '${formatTimeRange(workout.startedAt.toLocal(), workout.finishedAt!.toLocal())}',
-                style: const TextStyle(color: AppColors.textSecondary),
-              ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 4, 8, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(workout.nameSnapshot, style: AppText.title),
+                const SizedBox(height: 3),
+                Text(
+                  isOpen
+                      ? 'Started ${_startLabel(workout.startedAt.toLocal())}'
+                      : '${DateFormat.yMMMEd().format(workout.startedAt.toLocal())}, '
+                            '${formatTimeRange(workout.startedAt.toLocal(), workout.finishedAt!.toLocal())}',
+                  style: archivo(size: 14, color: AppColors.textSecondary),
+                ),
+              ],
             ),
+          ),
           for (final (index, exercise) in detail.exercises.indexed)
             _ExerciseCard(
               key: ValueKey(exercise.row.id),
@@ -282,51 +300,18 @@ class _WorkoutEditorScreenState extends ConsumerState<WorkoutEditorScreen> {
           const SizedBox(height: 4),
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(48),
+              minimumSize: const Size.fromHeight(52),
+              shape: const RoundedRectangleBorder(
+                borderRadius: BorderRadius.all(AppRadii.card),
+              ),
             ),
-            icon: const Icon(Icons.add),
+            icon: const Icon(Icons.add_rounded),
             label: const Text('Add exercise'),
             onPressed: () => _addExercises(workout),
           ),
         ],
       ),
       bottomNavigationBar: isOpen ? const _RestBar() : null,
-    );
-  }
-}
-
-class _ElapsedClock extends StatefulWidget {
-  const _ElapsedClock({required this.start});
-  final DateTime start;
-
-  @override
-  State<_ElapsedClock> createState() => _ElapsedClockState();
-}
-
-class _ElapsedClockState extends State<_ElapsedClock> {
-  late final Timer _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
-  }
-
-  @override
-  void dispose() {
-    _timer.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      formatClock(DateTime.now().difference(widget.start)),
-      style: const TextStyle(
-        fontSize: 12,
-        color: AppColors.textSecondary,
-        fontFeatures: [FontFeature.tabularFigures()],
-      ),
     );
   }
 }
@@ -364,30 +349,37 @@ class _ExerciseCard extends ConsumerWidget {
     final mode = exercise.exercise.weightMode;
     final exerciseUnit = unitForMode(mode, unit);
     final gymName = ref.watch(gymNamesProvider)[exercise.exercise.gymId];
+    final sets = exercise.sets;
+    final doneCount = sets.where((s) => s.completedAt != null).length;
+    final current = sets.indexWhere((s) => s.completedAt == null);
+    final isOpen = workout.finishedAt == null;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.fromLTRB(12, 4, 4, 8),
-      decoration: BoxDecoration(
+      padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+      decoration: const BoxDecoration(
         color: AppColors.card,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.all(AppRadii.card),
       ),
       child: Column(
         children: [
           Row(
             children: [
               Expanded(
-                child: Text(
-                  exerciseLabel(exercise.exercise.name, gymName),
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    exerciseLabel(exercise.exercise.name, gymName),
+                    style: AppText.cardTitle,
                   ),
                 ),
               ),
               PopupMenuButton<void>(
                 tooltip: 'Exercise options',
-                icon: const Icon(Icons.more_horiz, color: AppColors.accent),
+                icon: const Icon(
+                  Icons.more_vert_rounded,
+                  color: AppColors.textSecondary,
+                ),
                 itemBuilder: (context) => [
                   PopupMenuItem(
                     onTap: () =>
@@ -413,22 +405,38 @@ class _ExerciseCard extends ConsumerWidget {
             ],
           ),
           Padding(
-            padding: const EdgeInsets.only(right: 8, bottom: 4),
+            padding: const EdgeInsets.fromLTRB(0, 4, 8, 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: PlateRail(
+                    total: sets.length,
+                    done: doneCount,
+                    decorative: true,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  '$doneCount of ${sets.length} '
+                  '${sets.length == 1 ? 'set' : 'sets'}',
+                  style: AppText.meta,
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: 8, bottom: 2),
             child: _SetLayout(
               number: const _ColumnLabel('Set'),
-              previous: const _ColumnLabel('Previous'),
+              previous: const _ColumnLabel('Last time'),
               weight: _ColumnLabel(
                 mode == WeightMode.pin ? 'Pin' : exerciseUnit.label,
               ),
               reps: const _ColumnLabel('Reps'),
-              done: const Icon(
-                Icons.check,
-                size: 16,
-                color: AppColors.textSecondary,
-              ),
+              done: const SizedBox.shrink(),
             ),
           ),
-          for (final (index, set) in exercise.sets.indexed)
+          for (final (index, set) in sets.indexed)
             Dismissible(
               key: ValueKey('dismiss-${set.id}'),
               direction: DismissDirection.endToStart,
@@ -437,13 +445,14 @@ class _ExerciseCard extends ConsumerWidget {
                 alignment: Alignment.centerRight,
                 padding: const EdgeInsets.only(right: 16),
                 child: const Icon(
-                  Icons.delete_outline,
+                  Icons.delete_outline_rounded,
                   color: AppColors.danger,
                 ),
               ),
               child: _SetRow(
                 key: ValueKey(set.id),
                 number: index + 1,
+                isCurrent: isOpen && index == current,
                 set: set,
                 previous: index < previous.length ? previous[index] : null,
                 unit: exerciseUnit,
@@ -453,10 +462,14 @@ class _ExerciseCard extends ConsumerWidget {
                 onMessage: onMessage,
               ),
             ),
-          Align(
-            alignment: Alignment.centerLeft,
+          Padding(
+            padding: const EdgeInsets.only(right: 8, top: 2),
             child: TextButton.icon(
-              icon: const Icon(Icons.add, size: 18),
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.textPrimary,
+                minimumSize: const Size.fromHeight(44),
+              ),
+              icon: const Icon(Icons.add_rounded, size: 20),
               label: const Text('Add set'),
               onPressed: () => repo.addSet(exercise.row.id),
             ),
@@ -476,7 +489,10 @@ class _ColumnLabel extends StatelessWidget {
     return Text(
       text,
       textAlign: TextAlign.center,
-      style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+      maxLines: 1,
+      overflow: TextOverflow.fade,
+      softWrap: false,
+      style: archivo(size: 12, color: AppColors.textSecondary),
     );
   }
 }
@@ -503,10 +519,11 @@ class _SetLayout extends StatelessWidget {
       children: [
         SizedBox(width: 28, child: number),
         Expanded(flex: 5, child: previous),
-        const SizedBox(width: 4),
-        Expanded(flex: 4, child: weight),
         const SizedBox(width: 6),
+        Expanded(flex: 4, child: weight),
+        const SizedBox(width: 8),
         Expanded(flex: 3, child: reps),
+        const SizedBox(width: 8),
         SizedBox(width: 44, child: Center(child: done)),
       ],
     );
@@ -517,6 +534,7 @@ class _SetRow extends ConsumerStatefulWidget {
   const _SetRow({
     super.key,
     required this.number,
+    required this.isCurrent,
     required this.set,
     required this.previous,
     required this.unit,
@@ -527,6 +545,9 @@ class _SetRow extends ConsumerStatefulWidget {
   });
 
   final int number;
+
+  /// The first set still to do in an open workout, drawn in plate yellow.
+  final bool isCurrent;
   final WorkoutSet set;
   final WorkoutSet? previous;
 
@@ -675,18 +696,17 @@ class _SetRowState extends ConsumerState<_SetRow> {
           : formatWeight(previous!.weightKg!, widget.unit);
     }
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 2),
+    return Padding(
       padding: const EdgeInsets.only(right: 8, top: 3, bottom: 3),
-      decoration: BoxDecoration(
-        color: done ? AppColors.navPill.withValues(alpha: 0.55) : null,
-        borderRadius: BorderRadius.circular(10),
-      ),
       child: _SetLayout(
         number: Text(
           '${widget.number}',
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: AppColors.textSecondary),
+          style: AppText.numeral(
+            22,
+            color: widget.isCurrent
+                ? AppColors.accent
+                : AppColors.textSecondary,
+          ),
         ),
         previous: Text(
           previous == null
@@ -697,7 +717,7 @@ class _SetRowState extends ConsumerState<_SetRow> {
           maxLines: 1,
           overflow: TextOverflow.fade,
           softWrap: false,
-          style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+          style: archivo(size: 13, color: AppColors.textSecondary),
         ),
         weight: _SetField(
           label: '${isPin ? 'Pin' : 'Weight'} for set ${widget.number}',
@@ -705,6 +725,7 @@ class _SetRowState extends ConsumerState<_SetRow> {
           focusNode: _weightFocus,
           hint: loadHint,
           decimal: !isPin,
+          done: done,
           onChanged: _onWeightChanged,
         ),
         reps: _SetField(
@@ -713,18 +734,34 @@ class _SetRowState extends ConsumerState<_SetRow> {
           focusNode: _repsFocus,
           hint: previous?.reps?.toString(),
           decimal: false,
+          done: done,
           onChanged: _onRepsChanged,
         ),
         done: IconButton(
           tooltip: done
               ? 'Mark set ${widget.number} not done'
               : 'Mark set ${widget.number} done',
-          padding: EdgeInsets.zero,
-          visualDensity: VisualDensity.compact,
-          icon: Icon(
-            done ? Icons.check_box : Icons.check_box_outline_blank,
-            color: done ? AppColors.accent : AppColors.textSecondary,
+          style: IconButton.styleFrom(
+            fixedSize: const Size(44, 44),
+            minimumSize: const Size(44, 44),
+            padding: EdgeInsets.zero,
+            backgroundColor: done ? AppColors.done : Colors.transparent,
+            foregroundColor: AppColors.onDone,
+            shape: RoundedRectangleBorder(
+              borderRadius: const BorderRadius.all(AppRadii.control),
+              side: done
+                  ? BorderSide.none
+                  : BorderSide(
+                      color: widget.isCurrent
+                          ? AppColors.accent
+                          : AppColors.outline,
+                      width: 2,
+                    ),
+            ),
           ),
+          icon: done
+              ? const Icon(Icons.check_rounded, size: 24)
+              : const SizedBox(width: 24, height: 24),
           onPressed: _toggleDone,
         ),
       ),
@@ -739,6 +776,7 @@ class _SetField extends StatelessWidget {
     required this.focusNode,
     required this.hint,
     required this.decimal,
+    required this.done,
     required this.onChanged,
   });
 
@@ -747,6 +785,9 @@ class _SetField extends StatelessWidget {
   final FocusNode focusNode;
   final String? hint;
   final bool decimal;
+
+  /// A completed set's numbers sit on the card without a field behind them.
+  final bool done;
   final ValueChanged<String> onChanged;
 
   @override
@@ -765,16 +806,14 @@ class _SetField extends StatelessWidget {
           ),
           LengthLimitingTextInputFormatter(decimal ? 6 : 4),
         ],
+        style: AppText.numeral(24, color: AppColors.textPrimary),
         decoration: InputDecoration(
           isDense: true,
           hintText: hint,
+          hintStyle: AppText.numeral(24, color: AppColors.textSecondary),
           filled: true,
-          fillColor: Colors.black38,
-          contentPadding: const EdgeInsets.symmetric(vertical: 9),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(8),
-            borderSide: BorderSide.none,
-          ),
+          fillColor: done ? Colors.transparent : AppColors.field,
+          contentPadding: const EdgeInsets.symmetric(vertical: 10),
         ),
         onChanged: onChanged,
       ),
@@ -819,39 +858,64 @@ class _RestBarState extends ConsumerState<_RestBar> {
     final end = ref.watch(restTimerProvider);
     if (end == null) return const SizedBox.shrink();
     final controller = ref.read(restTimerProvider.notifier);
-    return Material(
-      color: AppColors.bar,
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Row(
-            children: [
-              const Icon(Icons.timer_outlined, color: AppColors.accent),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  formatClock(end.difference(DateTime.now())),
-                  maxLines: 1,
-                  overflow: TextOverflow.fade,
-                  softWrap: false,
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontFeatures: [FontFeature.tabularFigures()],
+    final buttonStyle = TextButton.styleFrom(
+      foregroundColor: AppColors.onAccent,
+      backgroundColor: AppColors.onAccent.withValues(alpha: 0.1),
+      minimumSize: const Size(52, 44),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+    );
+    return SafeArea(
+      top: false,
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        padding: const EdgeInsets.fromLTRB(18, 10, 10, 10),
+        decoration: const BoxDecoration(
+          color: AppColors.accent,
+          borderRadius: BorderRadius.all(AppRadii.card),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Rest',
+                    style: archivo(
+                      size: 13,
+                      weight: 650,
+                      color: AppColors.onAccent,
+                    ),
                   ),
-                ),
+                  Text(
+                    formatClock(end.difference(DateTime.now())),
+                    maxLines: 1,
+                    overflow: TextOverflow.fade,
+                    softWrap: false,
+                    style: AppText.numeral(40, color: AppColors.onAccent),
+                  ),
+                ],
               ),
-              TextButton(
-                onPressed: () => controller.adjust(-15),
-                child: const Text('-15'),
-              ),
-              TextButton(
-                onPressed: () => controller.adjust(15),
-                child: const Text('+15'),
-              ),
-              TextButton(onPressed: controller.stop, child: const Text('Skip')),
-            ],
-          ),
+            ),
+            TextButton(
+              style: buttonStyle,
+              onPressed: () => controller.adjust(-15),
+              child: const Text('−15'),
+            ),
+            const SizedBox(width: 6),
+            TextButton(
+              style: buttonStyle,
+              onPressed: () => controller.adjust(15),
+              child: const Text('+15'),
+            ),
+            const SizedBox(width: 6),
+            TextButton(
+              style: buttonStyle,
+              onPressed: controller.stop,
+              child: const Text('Skip'),
+            ),
+          ],
         ),
       ),
     );

@@ -15,19 +15,16 @@ class RoutinesScreen extends ConsumerWidget {
     final routines = ref.watch(routinesProvider);
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: tabToolbarHeight,
         leading: const MenuButton(),
-        title: const Text('Routines'),
+        title: const TabTitle('Routines'),
         actions: [
-          PopupMenuButton<void>(
-            tooltip: 'More',
-            useRootNavigator: true,
-            itemBuilder: (context) => [
-              PopupMenuItem(
-                onTap: () => context.push('/routine-editor'),
-                child: const Text('New routine'),
-              ),
-            ],
+          IconButton(
+            icon: const Icon(Icons.add_rounded),
+            tooltip: 'New routine',
+            onPressed: () => context.push('/routine-editor'),
           ),
+          const SizedBox(width: 4),
         ],
       ),
       body: routines.when(
@@ -36,13 +33,13 @@ class RoutinesScreen extends ConsumerWidget {
         data: (items) {
           if (items.isEmpty) {
             return const EmptyState(
-              icon: Icons.fitness_center,
+              icon: Icons.layers_outlined,
               title: 'No routines yet',
-              message: 'Use the menu at the top to create your first routine.',
+              message: 'Tap + at the top to build your first routine.',
             );
           }
           return ListView.builder(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, listBottomPadding),
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, listBottomPadding),
             itemCount: items.length,
             itemBuilder: (context, index) => GroupedTile(
               index: index,
@@ -80,7 +77,7 @@ class _RoutineMenu extends ConsumerWidget {
     return PopupMenuButton<void>(
       tooltip: 'Routine options',
       useRootNavigator: true,
-      icon: const Icon(Icons.more_horiz, color: AppColors.accent),
+      icon: const Icon(Icons.more_horiz, color: AppColors.textSecondary),
       itemBuilder: (context) => [
         PopupMenuItem(
           onTap: () => context.push('/routine-editor?id=${routine.id}'),
