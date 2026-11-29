@@ -6,3 +6,9 @@ targets:
           # ISO-8601 text keeps millisecond precision and an explicit UTC marker,
           # so an export and restore gives back exactly the same timestamps.
           store_date_time_values_as_text: true
+          # `dart run drift_dev make-migrations` keeps one schema dump per
+          # version here and writes step helpers and migration tests from them.
+          databases:
+            hakwat: lib/data/database.dart
+          schema_dir: drift_schemas/
+          test_dir: test/drift/
