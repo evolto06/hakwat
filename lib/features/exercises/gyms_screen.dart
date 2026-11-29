@@ -45,7 +45,7 @@ class GymsScreen extends ConsumerWidget {
               message: 'Add a gym to keep track of the machines that are only there.',
             )
           : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, listBottomPadding),
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, listBottomPadding),
               children: [
                 for (final (index, gym) in gyms.indexed)
                   GroupedTile(
@@ -121,7 +121,7 @@ class _GymMenu extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return PopupMenuButton<void>(
       tooltip: 'Gym options',
-      icon: const Icon(Icons.more_horiz, color: AppColors.accent),
+      icon: const Icon(Icons.more_horiz, color: AppColors.textSecondary),
       itemBuilder: (_) => [
         PopupMenuItem(
           onTap: () => _rename(context, ref),

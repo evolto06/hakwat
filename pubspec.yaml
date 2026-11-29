@@ -76,6 +76,13 @@ flutter:
   assets:
     - assets/dev/mock_data.json
 
+  # Archivo, a variable font with weight and width axes. Styles pick a point
+  # on both axes through fontVariations, see lib/app/theme.dart.
+  fonts:
+    - family: Archivo
+      fonts:
+        - asset: assets/fonts/Archivo-Variable.ttf
+
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
 

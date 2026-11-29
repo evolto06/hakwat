@@ -56,7 +56,7 @@ class _ExerciseLibraryScreenState extends ConsumerState<ExerciseLibraryScreen> {
                   : 'Tap + to add an exercise.',
             )
           : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, listBottomPadding),
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, listBottomPadding),
               children: [
                 for (final category in {
                   ...categories,
@@ -73,14 +73,8 @@ class _ExerciseLibraryScreenState extends ConsumerState<ExerciseLibraryScreen> {
     if (items.isEmpty) return const [];
     return [
       Padding(
-        padding: const EdgeInsets.only(top: 20, bottom: 12, left: 4),
-        child: Text(
-          category,
-          style: const TextStyle(
-            color: AppColors.textSecondary,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
+        padding: const EdgeInsets.only(top: 24, bottom: 10, left: 8),
+        child: Text(category, style: AppText.sectionLabel),
       ),
       for (final (index, exercise) in items.indexed)
         GroupedTile(
@@ -116,7 +110,7 @@ class _Menu extends ConsumerWidget {
     final archived = exercise.archivedAt != null;
     return PopupMenuButton<void>(
       tooltip: 'Exercise options',
-      icon: const Icon(Icons.more_horiz, color: AppColors.accent),
+      icon: const Icon(Icons.more_horiz, color: AppColors.textSecondary),
       itemBuilder: (context) => [
         PopupMenuItem(
           onTap: () => showExerciseForm(context, existing: exercise),

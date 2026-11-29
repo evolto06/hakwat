@@ -165,12 +165,12 @@ List<Bucket> bucketsFor(StatPeriod period, DateTime now) {
 }
 
 enum OverallStat {
-  workouts('Number of Workouts', isLine: false),
-  duration('Workout Duration', isLine: true),
+  workouts('Number of workouts', isLine: false),
+  duration('Workout duration', isLine: true),
   volume('Volume', isLine: false),
-  sets('Total Sets', isLine: false),
-  reps('Total Reps', isLine: false),
-  repsPerSet('Reps per Set', isLine: true),
+  sets('Total sets', isLine: false),
+  reps('Total reps', isLine: false),
+  repsPerSet('Reps per set', isLine: true),
   bodyweight('Bodyweight', isLine: true);
 
   const OverallStat(this.label, {required this.isLine});

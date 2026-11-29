@@ -68,7 +68,7 @@ class _ExercisePickerScreenState extends ConsumerState<ExercisePickerScreen> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
             child: SearchBar(
               hintText: 'Search',
               elevation: const WidgetStatePropertyAll(0),
@@ -81,7 +81,7 @@ class _ExercisePickerScreenState extends ConsumerState<ExercisePickerScreen> {
             height: 48,
             child: ListView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
               children: [
                 for (final category in categories)
                   Padding(
@@ -102,7 +102,7 @@ class _ExercisePickerScreenState extends ConsumerState<ExercisePickerScreen> {
               height: 48,
               child: ListView(
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
                 children: [
                   for (final gym in gyms)
                     Padding(

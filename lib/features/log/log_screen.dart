@@ -89,11 +89,12 @@ class _LogScreenState extends ConsumerState<LogScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: tabToolbarHeight,
         leading: const MenuButton(),
         title: ValueListenableBuilder(
           valueListenable: _monthInView,
           builder: (context, month, _) =>
-              Text(month == null ? 'Log' : DateFormat.MMMM().format(month)),
+              TabTitle(month == null ? 'Log' : DateFormat.MMMM().format(month)),
         ),
       ),
       body: switch (log) {
@@ -137,35 +138,14 @@ class _MonthSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(68, 20, 16, 12),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  DateFormat.yMMMM().format(month.first),
-                  style: _headerStyle,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                '$count ${count == 1 ? 'workout' : 'workouts'}',
-                style: _headerStyle,
-              ),
-            ],
-          ),
+        SectionHeader(
+          DateFormat.yMMMM().format(month.first),
+          trailing: '$count ${count == 1 ? 'workout' : 'workouts'}',
         ),
         for (final summary in month.workouts) _WorkoutCard(summary: summary),
       ],
     );
   }
-
-  static const _headerStyle = TextStyle(
-    color: AppColors.textSecondary,
-    fontSize: 14,
-    fontWeight: FontWeight.w500,
-    letterSpacing: 0.2,
-  );
 }
 
 class _WorkoutCard extends StatelessWidget {
@@ -177,80 +157,98 @@ class _WorkoutCard extends StatelessWidget {
     final workout = summary.workout;
     final date = workout.startedAt.toLocal();
     final duration = summary.duration;
+    final sets = summary.lines.fold(0, (sum, line) => sum + line.completedSets);
+    final open = summary.isOpen;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(0, 0, 16, 16),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(width: 52, child: _DateRail(date: date)),
-          Expanded(
-            child: Material(
-              color: AppColors.card,
-              borderRadius: BorderRadius.circular(20),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: () => context.push(
-                  summary.isOpen
-                      ? '/workout/${workout.id}'
-                      : '/history/${workout.id}',
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+      child: Material(
+        color: AppColors.card,
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.all(AppRadii.card),
+          side: open
+              ? const BorderSide(color: AppColors.accent, width: 2)
+              : BorderSide.none,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => context.push(
+            open ? '/workout/${workout.id}' : '/history/${workout.id}',
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 16, 14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(width: 46, child: _DateRail(date: date)),
+                const SizedBox(width: 12),
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              workout.nameSnapshot,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
+                      Text(workout.nameSnapshot, style: AppText.cardTitle),
+                      const SizedBox(height: 3),
+                      if (open)
+                        Text(
+                          'In progress',
+                          style: archivo(
+                            size: 13,
+                            weight: 650,
+                            color: AppColors.accent,
                           ),
-                          if (duration != null)
-                            Padding(
-                              padding: const EdgeInsets.only(left: 8),
-                              child: Text(
-                                formatDuration(duration),
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
+                        )
+                      else
+                        Text(
+                          [
+                            if (duration != null) formatDuration(duration),
+                            '$sets ${sets == 1 ? 'set' : 'sets'}',
+                          ].join(', '),
+                          style: AppText.meta,
+                        ),
+                      const SizedBox(height: 8),
                       if (summary.lines.isEmpty)
-                        const Text('No sets completed', style: _lineStyle)
+                        Text('No sets completed', style: _lineStyle)
                       else
                         for (final line in summary.lines)
-                          Text(
-                            '${line.completedSets}x ${line.exerciseName}',
-                            style: _lineStyle,
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 3),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                SizedBox(
+                                  width: 22,
+                                  child: Text(
+                                    '${line.completedSets}',
+                                    style: AppText.numeral(
+                                      17,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: Text(
+                                    line.exerciseName,
+                                    style: _lineStyle,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                     ],
                   ),
                 ),
-              ),
+              ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
 
-  static const _lineStyle = TextStyle(
-    fontSize: 14,
-    height: 1.36,
-    letterSpacing: 0.25,
-    color: AppColors.textSecondary,
+  static final _lineStyle = archivo(
+    size: 14,
+    height: 1.3,
+    color: AppColors.textBody,
   );
 }
 
@@ -260,16 +258,11 @@ class _DateRail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const small = TextStyle(fontSize: 12, color: AppColors.textSecondary);
     return Column(
       children: [
+        Text('${date.day}', style: AppText.numeral(40)),
         const SizedBox(height: 2),
-        Text(DateFormat.E().format(date).toUpperCase(), style: small),
-        Text(
-          '${date.day}',
-          style: const TextStyle(fontSize: 22, color: AppColors.textPrimary),
-        ),
-        Text(DateFormat.MMM().format(date).toUpperCase(), style: small),
+        Text(DateFormat.E().format(date), style: AppText.meta),
       ],
     );
   }

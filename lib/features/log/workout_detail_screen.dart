@@ -54,7 +54,7 @@ class WorkoutDetailScreen extends ConsumerWidget {
       body: detail == null
           ? const SizedBox.shrink()
           : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
               children: [
                 _SummaryHeader(
                   detail: detail,
@@ -110,12 +110,20 @@ class _SummaryHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          DateFormat.yMMMMEEEEd().format(start),
-          style: const TextStyle(fontSize: 16),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                DateFormat.yMMMMEEEEd().format(start),
+                style: archivo(size: 16, weight: 600),
+              ),
+              const SizedBox(height: 3),
+              Text(timeRange, style: AppText.meta),
+            ],
+          ),
         ),
-        const SizedBox(height: 4),
-        Text(timeRange, style: const TextStyle(color: AppColors.textSecondary)),
         const SizedBox(height: 16),
         Row(
           children: [
@@ -123,7 +131,9 @@ class _SummaryHeader extends StatelessWidget {
               label: 'Duration',
               value: end == null ? '-' : formatDuration(end.difference(start)),
             ),
+            const SizedBox(width: 8),
             _Figure(label: 'Sets', value: '${detail.completedSets}'),
+            const SizedBox(width: 8),
             _Figure(
               label: 'Volume',
               value:
@@ -133,7 +143,10 @@ class _SummaryHeader extends StatelessWidget {
         ),
         if (hasPinSets) ...[
           const SizedBox(height: 12),
-          PinEstimateNote(incrementLb: pinIncrementLb),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: PinEstimateNote(incrementLb: pinIncrementLb),
+          ),
         ],
       ],
     );
@@ -148,18 +161,24 @@ class _Figure extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 12,
-              color: AppColors.textSecondary,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+        decoration: const BoxDecoration(
+          color: AppColors.card,
+          borderRadius: BorderRadius.all(AppRadii.card),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: AppText.meta),
+            const SizedBox(height: 4),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(value, style: AppText.numeral(26)),
             ),
-          ),
-          Text(value, style: const TextStyle(fontSize: 16)),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -177,37 +196,57 @@ class _ExerciseCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final done = exercise.sets.where((s) => s.completedAt != null).length;
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+      decoration: const BoxDecoration(
         color: AppColors.card,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.all(AppRadii.card),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            exerciseLabel(exercise.exercise.name, gymName),
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  exerciseLabel(exercise.exercise.name, gymName),
+                  style: AppText.cardTitle,
+                ),
+              ),
+              const SizedBox(width: 12),
+              PlateRail(
+                total: exercise.sets.length,
+                done: done,
+                height: 20,
+                showBar: false,
+              ),
+            ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           for (final (index, set) in exercise.sets.indexed)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
+              padding: const EdgeInsets.symmetric(vertical: 3),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
                 children: [
                   SizedBox(
                     width: 28,
                     child: Text(
                       '${index + 1}',
-                      style: const TextStyle(color: AppColors.textSecondary),
+                      style: AppText.numeral(
+                        20,
+                        color: AppColors.textSecondary,
+                      ),
                     ),
                   ),
                   Text(
                     '${formatLoad(set.weightKg, set.pin, unit)} '
                     '× ${set.reps ?? 0}',
-                    style: TextStyle(
+                    style: AppText.numeral(
+                      22,
                       color: set.completedAt == null
                           ? AppColors.textSecondary
                           : AppColors.textPrimary,

@@ -41,7 +41,7 @@ class BodyweightScreen extends ConsumerWidget {
               message: 'Tap + to log your bodyweight.',
             )
           : ListView.builder(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, listBottomPadding),
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, listBottomPadding),
               itemCount: entries.length,
               itemBuilder: (context, index) {
                 final entry = entries[index];

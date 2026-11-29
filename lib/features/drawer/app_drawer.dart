@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/providers.dart';
 import '../../app/theme.dart';
+import '../../core/widgets.dart';
 import '../../data/backup.dart';
 
 const mockDataAsset = 'assets/dev/mock_data.json';
@@ -38,11 +39,36 @@ class AppDrawer extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.symmetric(vertical: 8),
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 12, 16, 16),
-              child: Text(
-                'hakwat',
-                style: TextStyle(fontSize: 22, color: AppColors.accent),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 16, 24, 20),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.bottomLeft,
+                      child: Text(
+                        'hakwat',
+                        style: AppText.display.copyWith(
+                          fontSize: 44,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 6),
+                    child: PlateRail(
+                      total: 3,
+                      done: 2,
+                      height: 22,
+                      showBar: false,
+                      decorative: true,
+                    ),
+                  ),
+                ],
               ),
             ),
             ListTile(
@@ -71,13 +97,13 @@ class AppDrawer extends ConsumerWidget {
               onTap: () => _open(context, '/backup'),
             ),
             if (kDebugMode) ...[
-              const Divider(),
               const Padding(
-                padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
-                child: Text(
-                  'Dev tools',
-                  style: TextStyle(color: AppColors.textSecondary),
-                ),
+                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: Divider(),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 4),
+                child: Text('Dev tools', style: AppText.sectionLabel),
               ),
               ListTile(
                 leading: const Icon(Icons.dataset_outlined),
