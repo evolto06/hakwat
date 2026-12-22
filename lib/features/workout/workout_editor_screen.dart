@@ -31,6 +31,10 @@ class _WorkoutEditorScreenState extends ConsumerState<WorkoutEditorScreen> {
   bool _wakelockOn = false;
   bool _leaving = false;
 
+  /// Cards opened or closed by hand, by workout exercise ID. The rest follow
+  /// [_isExpanded].
+  final _expandedByHand = <String, bool>{};
+
   WorkoutRepository get _repo => ref.read(workoutRepositoryProvider);
 
   void _syncWakelock(bool wanted) {
@@ -177,6 +181,47 @@ class _WorkoutEditorScreenState extends ConsumerState<WorkoutEditorScreen> {
     _repo.reorderExercises(ids);
   }
 
+  /// An open workout shows the sets of one exercise at a time, the first with
+  /// sets to do, so the next set is easy to find. A finished workout
+  /// shows everything.
+  bool _isExpanded(WorkoutDetail detail, WorkoutExerciseDetail exercise) {
+    final byHand = _expandedByHand[exercise.row.id];
+    if (byHand != null) return byHand;
+    if (detail.workout.finishedAt != null) return true;
+    return exercise.row.id == _currentIdOf(detail);
+  }
+
+  String? _currentIdOf(WorkoutDetail detail) {
+    for (final e in detail.exercises) {
+      if (e.sets.any((s) => s.completedAt == null)) return e.row.id;
+    }
+    return null;
+  }
+
+  String? _currentId;
+  final _cardKeys = <String, GlobalKey>{};
+
+  /// Brings the current exercise up the screen when the workout opens and each
+  /// time the one before it is finished. Scrolling is otherwise left alone.
+  void _followCurrent(String? id) {
+    if (id == _currentId) return;
+    final opening = _currentId == null;
+    _currentId = id;
+    if (id == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _cardKeys[id]?.currentContext;
+      if (!mounted || target == null) return;
+      Scrollable.ensureVisible(
+        target,
+        alignment: 0.15,
+        duration: opening || MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 250),
+        curve: Curves.easeOutCubic,
+      );
+    });
+  }
+
   /// `6:00 PM` today, `Fri, Oct 30, 6:00 PM` on any other day.
   static String _startLabel(DateTime local) {
     final now = DateTime.now();
@@ -207,6 +252,7 @@ class _WorkoutEditorScreenState extends ConsumerState<WorkoutEditorScreen> {
     final workout = detail.workout;
     final isOpen = workout.finishedAt == null;
     _syncWakelock(isOpen && settings.keepAwake);
+    if (isOpen) _followCurrent(_currentIdOf(detail));
 
     return Scaffold(
       appBar: AppBar(
@@ -264,52 +310,78 @@ class _WorkoutEditorScreenState extends ConsumerState<WorkoutEditorScreen> {
           ),
         ],
       ),
-      body: ListView(
+      // Built whole rather than lazily, so the current exercise can always be
+      // scrolled to.
+      body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(12, 4, 12, 32),
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 4, 8, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(workout.nameSnapshot, style: AppText.title),
-                const SizedBox(height: 3),
-                Text(
-                  isOpen
-                      ? 'Started ${_startLabel(workout.startedAt.toLocal())}'
-                      : '${DateFormat.yMMMEd().format(workout.startedAt.toLocal())}, '
-                            '${formatTimeRange(workout.startedAt.toLocal(), workout.finishedAt!.toLocal())}',
-                  style: archivo(size: 14, color: AppColors.textSecondary),
-                ),
-              ],
-            ),
-          ),
-          for (final (index, exercise) in detail.exercises.indexed)
-            _ExerciseCard(
-              key: ValueKey(exercise.row.id),
-              workout: workout,
-              exercise: exercise,
-              unit: settings.unit,
-              restSeconds: settings.restSeconds,
-              onMoveUp: index == 0 ? null : () => _move(detail, index, -1),
-              onMoveDown: index == detail.exercises.length - 1
-                  ? null
-                  : () => _move(detail, index, 1),
-              onMessage: _showError,
-            ),
-          const SizedBox(height: 4),
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(52),
-              shape: const RoundedRectangleBorder(
-                borderRadius: BorderRadius.all(AppRadii.card),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 4, 8, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(workout.nameSnapshot, style: AppText.title),
+                  const SizedBox(height: 3),
+                  Text(
+                    isOpen
+                        ? 'Started ${_startLabel(workout.startedAt.toLocal())}'
+                        : '${DateFormat.yMMMEd().format(workout.startedAt.toLocal())}, '
+                              '${formatTimeRange(workout.startedAt.toLocal(), workout.finishedAt!.toLocal())}',
+                    style: archivo(size: 14, color: AppColors.textSecondary),
+                  ),
+                ],
               ),
             ),
-            icon: const Icon(Icons.add_rounded),
-            label: const Text('Add exercise'),
-            onPressed: () => _addExercises(workout),
-          ),
-        ],
+            for (final (index, exercise) in detail.exercises.indexed)
+              KeyedSubtree(
+                key: _cardKeys.putIfAbsent(exercise.row.id, GlobalKey.new),
+                child: _ExerciseCard(
+                  workout: workout,
+                  exercise: exercise,
+                  unit: settings.unit,
+                  restSeconds: settings.restSeconds,
+                  expanded: _isExpanded(detail, exercise),
+                  onToggle: () => setState(
+                    () => _expandedByHand[exercise.row.id] = !_isExpanded(
+                      detail,
+                      exercise,
+                    ),
+                  ),
+                  onMoveUp: index == 0 ? null : () => _move(detail, index, -1),
+                  onMoveDown: index == detail.exercises.length - 1
+                      ? null
+                      : () => _move(detail, index, 1),
+                  onMessage: _showError,
+                ),
+              ),
+            const SizedBox(height: 4),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(52),
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.all(AppRadii.card),
+                ),
+              ),
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Add exercise'),
+              onPressed: () => _addExercises(workout),
+            ),
+            // Only once there's nothing left to tick, so it's never in the way.
+            if (isOpen &&
+                detail.completedSets > 0 &&
+                detail.incompleteSets == 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: FilledButton(
+                  style: primaryButtonStyle,
+                  onPressed: () => _finish(detail),
+                  child: const Text('Finish workout'),
+                ),
+              ),
+          ],
+        ),
       ),
       bottomNavigationBar: isOpen ? const _RestBar() : null,
     );
@@ -318,11 +390,12 @@ class _WorkoutEditorScreenState extends ConsumerState<WorkoutEditorScreen> {
 
 class _ExerciseCard extends ConsumerWidget {
   const _ExerciseCard({
-    super.key,
     required this.workout,
     required this.exercise,
     required this.unit,
     required this.restSeconds,
+    required this.expanded,
+    required this.onToggle,
     required this.onMoveUp,
     required this.onMoveDown,
     required this.onMessage,
@@ -332,6 +405,8 @@ class _ExerciseCard extends ConsumerWidget {
   final WorkoutExerciseDetail exercise;
   final WeightUnit unit;
   final int restSeconds;
+  final bool expanded;
+  final VoidCallback onToggle;
   final VoidCallback? onMoveUp;
   final VoidCallback? onMoveDown;
   final void Function(String) onMessage;
@@ -351,26 +426,123 @@ class _ExerciseCard extends ConsumerWidget {
     final gymName = ref.watch(gymNamesProvider)[exercise.exercise.gymId];
     final sets = exercise.sets;
     final doneCount = sets.where((s) => s.completedAt != null).length;
+    final setCount =
+        '$doneCount of ${sets.length} ${sets.length == 1 ? 'set' : 'sets'}';
+    final title = exercise.exercise.name;
+    final calm = MediaQuery.disableAnimationsOf(context);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: AppColors.card,
+        borderRadius: const BorderRadius.all(AppRadii.card),
+        clipBehavior: Clip.antiAlias,
+        child: AnimatedSize(
+          duration: calm ? Duration.zero : const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: expanded
+              ? _sets(
+                  context,
+                  repo,
+                  title,
+                  gymName,
+                  setCount,
+                  previous,
+                  exerciseUnit,
+                )
+              : _collapsed(title, [?gymName, setCount].join(', '), doneCount),
+        ),
+      ),
+    );
+  }
+
+  /// One line for an exercise that isn't being worked on.
+  Widget _collapsed(String title, String details, int doneCount) {
+    final total = exercise.sets.length;
+    return Semantics(
+      button: true,
+      expanded: false,
+      child: InkWell(
+        onTap: onToggle,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: AppText.cardTitle),
+                    const SizedBox(height: 2),
+                    Text(details, style: AppText.meta),
+                  ],
+                ),
+              ),
+              // More plates than this would squeeze the name.
+              if (total <= 6) ...[
+                const SizedBox(width: 12),
+                PlateRail(
+                  total: total,
+                  done: doneCount,
+                  height: 22,
+                  showBar: false,
+                  showCurrent: false,
+                  decorative: true,
+                ),
+              ],
+              const SizedBox(width: 6),
+              const Icon(
+                Icons.expand_more_rounded,
+                color: AppColors.textSecondary,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _sets(
+    BuildContext context,
+    WorkoutRepository repo,
+    String title,
+    String? gymName,
+    String setCount,
+    List<WorkoutSet> previous,
+    WeightUnit exerciseUnit,
+  ) {
+    final mode = exercise.exercise.weightMode;
+    final sets = exercise.sets;
+    final doneCount = sets.where((s) => s.completedAt != null).length;
     final current = sets.indexWhere((s) => s.completedAt == null);
     final isOpen = workout.finishedAt == null;
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+    return Padding(
       padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
-      decoration: const BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.all(AppRadii.card),
-      ),
       child: Column(
         children: [
           Row(
             children: [
               Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    exerciseLabel(exercise.exercise.name, gymName),
-                    style: AppText.cardTitle,
+                child: Semantics(
+                  button: true,
+                  expanded: true,
+                  child: InkWell(
+                    onTap: onToggle,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(title, style: AppText.cardTitle),
+                          if (gymName != null) ...[
+                            const SizedBox(height: 2),
+                            Text(gymName, style: AppText.meta),
+                          ],
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -416,11 +588,7 @@ class _ExerciseCard extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(width: 10),
-                Text(
-                  '$doneCount of ${sets.length} '
-                  '${sets.length == 1 ? 'set' : 'sets'}',
-                  style: AppText.meta,
-                ),
+                Text(setCount, style: AppText.meta),
               ],
             ),
           ),
