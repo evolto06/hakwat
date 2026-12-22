@@ -1,7 +1,7 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../app/theme.dart';
 import 'format.dart';
@@ -42,6 +42,163 @@ class TabTitle extends StatelessWidget {
   }
 }
 
+/// Toolbar height for tabs, which carry the larger [TabTitle].
+const tabToolbarHeight = 68.0;
+
+/// The top of a tab: its name in the condensed display cut, with any actions on
+/// the right.
+class TabHeader extends StatelessWidget {
+  const TabHeader(
+    this.title, {
+    super.key,
+    this.subtitle,
+    this.actions = const [],
+  });
+  final String title;
+  final String? subtitle;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 16, 8, 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Semantics(
+                  header: true,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(title, style: AppText.display),
+                  ),
+                ),
+                if (subtitle != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle!,
+                    style: archivo(size: 15, color: AppColors.textSecondary),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          ...actions,
+        ],
+      ),
+    );
+  }
+}
+
+/// Exercises with their set counts, cut short after [max] lines.
+class ExerciseLines extends StatelessWidget {
+  const ExerciseLines({super.key, required this.lines, this.max = 4});
+  final List<(int, String)> lines;
+  final int max;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = archivo(size: 14, height: 1.3, color: AppColors.textBody);
+    // Never hides a single line behind "and 1 more", which takes the same room.
+    final shown = lines.length <= max + 1 ? lines.length : max;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final (count, name) in lines.take(shown))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 24,
+                  child: Text(
+                    '$count',
+                    style: AppText.numeral(17, color: AppColors.textSecondary),
+                  ),
+                ),
+                Expanded(child: Text(name, style: style)),
+              ],
+            ),
+          ),
+        if (shown < lines.length)
+          Padding(
+            padding: const EdgeInsets.only(left: 24),
+            child: Text(
+              'and ${lines.length - shown} more',
+              style: style.copyWith(color: AppColors.textSecondary),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// The search box above a list of exercises.
+class ExerciseSearchField extends StatelessWidget {
+  const ExerciseSearchField({super.key, required this.onChanged});
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      onChanged: onChanged,
+      textInputAction: TextInputAction.search,
+      decoration: const InputDecoration(
+        hintText: 'Search exercises',
+        prefixIcon: Icon(Icons.search_rounded, color: AppColors.textSecondary),
+        fillColor: AppColors.card,
+      ),
+    );
+  }
+}
+
+/// One row of filter chips that scrolls sideways. Tapping the chosen one again
+/// clears it.
+class FilterRow<T> extends StatelessWidget {
+  const FilterRow({
+    super.key,
+    required this.options,
+    required this.selected,
+    required this.onChanged,
+  });
+  final Map<T, String> options;
+  final T? selected;
+  final ValueChanged<T?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Row(
+        children: [
+          for (final MapEntry(key: value, value: label) in options.entries)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: FilterChip(
+                showCheckmark: false,
+                label: Text(label),
+                labelStyle: archivo(
+                  size: 14,
+                  weight: 600,
+                  color: selected == value
+                      ? AppColors.onAccent
+                      : AppColors.textPrimary,
+                ),
+                selected: selected == value,
+                onSelected: (on) => onChanged(on ? value : null),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Time since [start], ticking once a second.
 class ElapsedClock extends StatefulWidget {
   const ElapsedClock({super.key, required this.start, required this.style});
@@ -69,20 +226,12 @@ class _ElapsedClockState extends State<ElapsedClock> {
 
   @override
   Widget build(BuildContext context) {
-    final elapsed = DateTime.now().difference(widget.start);
-    // A workout left open for days would read like 727:06:10, so it shows
-    // the day it started instead.
     return Text(
-      elapsed > const Duration(hours: 24)
-          ? DateFormat.MMMd().format(widget.start.toLocal())
-          : formatClock(elapsed),
+      formatElapsed(widget.start, DateTime.now()),
       style: widget.style,
     );
   }
 }
-
-/// Toolbar height for tabs, which carry the larger [TabTitle].
-const tabToolbarHeight = 68.0;
 
 /// One plate per set, loaded on a bar: green when done, yellow for the set
 /// being worked on, grey for the rest. The bar fills the remaining width.
@@ -93,6 +242,7 @@ class PlateRail extends StatelessWidget {
     required this.done,
     this.height = 26,
     this.showBar = true,
+    this.showCurrent = true,
     this.decorative = false,
   });
 
@@ -101,55 +251,64 @@ class PlateRail extends StatelessWidget {
   final double height;
   final bool showBar;
 
+  /// Marks the next set in yellow. Off for an exercise that isn't being worked
+  /// on, so only one place on a screen says "now".
+  final bool showCurrent;
+
   /// Hides the rail from screen readers, for when text beside it already
   /// says the count, or it's only ornament.
   final bool decorative;
 
   @override
   Widget build(BuildContext context) {
-    // Past a dozen plates the row runs out of room; the count says the rest.
-    final shown = total.clamp(0, 12);
     return Semantics(
       label: decorative ? null : '$done of $total sets done',
       excludeSemantics: true,
-      child: Row(
-        mainAxisSize: showBar ? MainAxisSize.max : MainAxisSize.min,
-        children: [
-          for (var i = 0; i < shown; i++)
-            Padding(
-              padding: const EdgeInsets.only(right: 4),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                width: 8,
-                height: height,
-                decoration: BoxDecoration(
-                  color: i < done
-                      ? AppColors.done
-                      : i == done
-                      ? AppColors.accent
-                      : AppColors.rail,
-                  borderRadius: const BorderRadius.all(AppRadii.plate),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // Each plate and its gap. A long row packs its plates closer, so
+          // there's always one per set.
+          final room = math.min(_maxPlatesWidth, constraints.maxWidth);
+          final pitch = total == 0 ? 12.0 : math.min(12.0, room / total);
+          return Row(
+            mainAxisSize: showBar ? MainAxisSize.max : MainAxisSize.min,
+            children: [
+              for (var i = 0; i < total; i++)
+                Container(
+                  width: pitch * 2 / 3,
+                  height: height,
+                  margin: EdgeInsets.only(right: pitch / 3),
+                  decoration: BoxDecoration(
+                    color: i < done
+                        ? AppColors.done
+                        : i == done && showCurrent
+                        ? AppColors.accent
+                        : AppColors.rail,
+                    borderRadius: const BorderRadius.all(AppRadii.plate),
+                  ),
                 ),
-              ),
-            ),
-          if (showBar)
-            Expanded(
-              child: Container(
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.rail,
-                  borderRadius: BorderRadius.circular(2),
+              if (showBar)
+                Expanded(
+                  child: Container(
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.rail,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
                 ),
-              ),
-            ),
-        ],
+            ],
+          );
+        },
       ),
     );
   }
+
+  static const _maxPlatesWidth = 144.0;
 }
 
 /// A row in a stack of cards: the group's outer corners are large and its
-/// inner corners small, as on the Routines and Statistics tabs.
+/// inner corners small, as on the Train and Progress tabs.
 class GroupedTile extends StatelessWidget {
   const GroupedTile({
     super.key,
@@ -259,21 +418,34 @@ class PinEstimateNote extends StatelessWidget {
 }
 
 class SectionHeader extends StatelessWidget {
-  const SectionHeader(this.text, {super.key, this.trailing});
+  const SectionHeader(this.text, {super.key, this.trailing, this.action});
   final String text;
   final String? trailing;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
-        children: [
-          Expanded(child: Text(text, style: AppText.sectionLabel)),
-          if (trailing != null) Text(trailing!, style: AppText.meta),
-        ],
+      padding: EdgeInsets.fromLTRB(
+        20,
+        action == null ? 20 : 16,
+        12,
+        action == null ? 6 : 0,
+      ),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: action == null ? 28 : 48),
+        child: Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(text, style: AppText.sectionLabel),
+              ),
+            ),
+            if (trailing != null) Text(trailing!, style: AppText.meta),
+            ?action,
+          ],
+        ),
       ),
     );
   }
@@ -285,11 +457,13 @@ class EmptyState extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.message,
+    this.action,
   });
 
   final IconData icon;
   final String title;
   final String message;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -316,6 +490,7 @@ class EmptyState extends StatelessWidget {
               ),
               textAlign: TextAlign.center,
             ),
+            if (action != null) ...[const SizedBox(height: 20), action!],
           ],
         ),
       ),

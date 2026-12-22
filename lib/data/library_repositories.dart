@@ -32,6 +32,20 @@ class RoutineRepository {
     db.routines,
   )..orderBy([(r) => OrderingTerm.asc(r.sortOrder)])).watch();
 
+  /// The number of exercises in each routine. Empty routines are left out.
+  Stream<Map<String, int>> watchSizes() {
+    final count = db.routineExercises.id.count();
+    final query = db.selectOnly(db.routineExercises)
+      ..addColumns([db.routineExercises.routineId, count])
+      ..groupBy([db.routineExercises.routineId]);
+    return query.watch().map(
+      (rows) => {
+        for (final row in rows)
+          row.read(db.routineExercises.routineId)!: row.read(count)!,
+      },
+    );
+  }
+
   Stream<RoutineDetail?> watchDetail(String routineId) async* {
     final query =
         db.select(db.routines).join([
