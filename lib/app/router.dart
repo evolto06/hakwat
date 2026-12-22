@@ -9,7 +9,7 @@ import '../features/exercises/exercise_library_screen.dart';
 import '../features/exercises/exercise_picker_screen.dart';
 import '../features/exercises/gyms_screen.dart';
 import '../features/log/log_screen.dart';
-import '../features/log/workout_detail_screen.dart';
+import '../features/history/workout_detail_screen.dart';
 import '../features/routines/routine_editor_screen.dart';
 import '../features/routines/routine_preview_screen.dart';
 import '../features/routines/routines_screen.dart';
