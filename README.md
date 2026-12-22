@@ -21,10 +21,21 @@ dart run tool/generate_mock_data.dart    # rewrites assets/dev/mock_data.json
 
 ## Trying it with mock data
 
-Debug builds have a **Dev tools** section in the drawer:
+Debug builds have a **Dev tools** section at the end of Settings (the gear on the Train tab):
 
 - **Load mock data** replaces everything in the app with `assets/dev/mock_data.json`.
 - **Clear all data** returns the app to how a fresh install looks.
+
+## Finding your way around
+
+The bottom bar is the only navigation:
+
+- **Train**: this week, the next workout, and every routine
+- **History**: past workouts by month
+- **Progress**: volume, bodyweight, totals and muscle groups
+- **Exercises**: the exercise library and gyms
+
+Settings, export and restore are behind the gear on Train. While a workout is open, the other tabs show a bar that leads back to it.
 
 ## Layout
 
@@ -34,7 +45,7 @@ Debug builds have a **Dev tools** section in the drawer:
 | `lib/data` | Drift tables, repositories, statistics, JSON export and restore |
 | `lib/features` | One folder per area of the app |
 | `lib/services` | Rest alert notifications |
-| `docs/mockup` | The screenshots the UI is based on |
+| `docs/mockup` | The screenshots the first version of the UI was based on |
 
 ## Changing the database structure
 
