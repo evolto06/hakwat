@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
+import '../../app/theme.dart';
 import '../../core/format.dart';
 import '../../core/widgets.dart';
 import '../../data/database.dart';
@@ -18,8 +19,12 @@ Future<String?> showExerciseForm(
   Exercise? template,
   String? initialCategory,
 }) {
-  return showDialog<String>(
+  return showModalBottomSheet<String>(
     context: context,
+    isScrollControlled: true,
+    useRootNavigator: true,
+    useSafeArea: true,
+    showDragHandle: true,
     builder: (_) => _ExerciseForm(
       existing: existing,
       template: template,
@@ -118,13 +123,17 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
         ? 'Add to a gym'
         : 'New exercise';
 
-    return AlertDialog(
-      title: Text(title),
-      content: SingleChildScrollView(
+    return Padding(
+      // Lifts the sheet clear of the keyboard.
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Text(title, style: AppText.title),
+            const SizedBox(height: 16),
             TextField(
               controller: _name,
               autofocus: _source == null,
@@ -134,7 +143,7 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
               initialValue: _category,
-              decoration: const InputDecoration(labelText: 'Category'),
+              decoration: const InputDecoration(labelText: 'Muscle group'),
               items: [
                 for (final category in categories)
                   DropdownMenuItem(value: category, child: Text(category)),
@@ -202,16 +211,15 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
                 incrementLb: ref.watch(settingsProvider).pinIncrementLb,
               ),
             ],
+            const SizedBox(height: 24),
+            FilledButton(
+              style: primaryButtonStyle,
+              onPressed: _save,
+              child: const Text('Save'),
+            ),
           ],
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        TextButton(onPressed: _save, child: const Text('Save')),
-      ],
     );
   }
 }

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/providers.dart';
 import '../../app/theme.dart';
+import '../../core/widgets.dart';
 import '../../data/database.dart';
 import '../../data/seed_exercises.dart';
 import 'exercise_form.dart';
@@ -69,70 +70,50 @@ class _ExercisePickerScreenState extends ConsumerState<ExercisePickerScreen> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-            child: SearchBar(
-              hintText: 'Search',
-              elevation: const WidgetStatePropertyAll(0),
-              backgroundColor: const WidgetStatePropertyAll(AppColors.card),
-              leading: const Icon(Icons.search),
+            child: ExerciseSearchField(
               onChanged: (value) => setState(() => _query = value),
             ),
           ),
-          SizedBox(
-            height: 48,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              children: [
-                for (final category in categories)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: FilterChip(
-                      label: Text(category),
-                      selected: _category == category,
-                      onSelected: (selected) => setState(
-                        () => _category = selected ? category : null,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
+          FilterRow<String>(
+            options: {for (final c in categories) c: c},
+            selected: _category,
+            onChanged: (value) => setState(() => _category = value),
           ),
           if (gyms.isNotEmpty)
-            SizedBox(
-              height: 48,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                children: [
-                  for (final gym in gyms)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: FilterChip(
-                        label: Text(gym.name),
-                        selected: _gymId == gym.id,
-                        onSelected: (selected) =>
-                            setState(() => _gymId = selected ? gym.id : null),
-                      ),
-                    ),
-                ],
-              ),
+            FilterRow<String>(
+              options: {for (final gym in gyms) gym.id: gym.name},
+              selected: _gymId,
+              onChanged: (value) => setState(() => _gymId = value),
             ),
           Expanded(
-            child: ListView.builder(
-              padding: const EdgeInsets.only(bottom: 16),
-              itemCount: exercises.length,
-              itemBuilder: (context, index) {
-                final exercise = exercises[index];
-                return CheckboxListTile(
-                  value: _selected.contains(exercise.id),
-                  title: Text(exercise.name),
-                  subtitle: Text(
-                    [exercise.category, ?gymNames[exercise.gymId]].join(' · '),
+            child: exercises.isEmpty
+                ? EmptyState(
+                    icon: Icons.search_off_rounded,
+                    title: 'No matches',
+                    message: 'Try another name or filter, or add it yourself.',
+                    action: OutlinedButton(
+                      onPressed: _createExercise,
+                      child: const Text('New exercise'),
+                    ),
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    itemCount: exercises.length,
+                    itemBuilder: (context, index) {
+                      final exercise = exercises[index];
+                      return CheckboxListTile(
+                        value: _selected.contains(exercise.id),
+                        title: Text(exercise.name),
+                        subtitle: Text(
+                          [
+                            exercise.category,
+                            ?gymNames[exercise.gymId],
+                          ].join(', '),
+                        ),
+                        onChanged: (_) => _toggle(exercise.id),
+                      );
+                    },
                   ),
-                  onChanged: (_) => _toggle(exercise.id),
-                );
-              },
-            ),
           ),
         ],
       ),
@@ -140,11 +121,9 @@ class _ExercisePickerScreenState extends ConsumerState<ExercisePickerScreen> {
           ? null
           : SafeArea(
               child: Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
                 child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(52),
-                  ),
+                  style: primaryButtonStyle,
                   onPressed: () => context.pop(List<String>.of(_selected)),
                   child: Text(
                     'Add ${_selected.length} '
