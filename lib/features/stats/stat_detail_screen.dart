@@ -286,7 +286,11 @@ class _ChartCard extends StatelessWidget {
   }
 }
 
-final _axisStyle = archivo(size: 11, color: AppColors.textSecondary, tabular: true);
+final _axisStyle = archivo(
+  size: 11,
+  color: AppColors.textSecondary,
+  tabular: true,
+);
 
 String _compact(double value) {
   if (value.abs() >= 1000) return NumberFormat.compact().format(value);

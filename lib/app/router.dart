@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/drawer/backup_screen.dart';
-import '../features/drawer/bodyweight_screen.dart';
+import '../features/stats/bodyweight_screen.dart';
 import '../features/drawer/settings_screen.dart';
 import '../features/exercises/exercise_library_screen.dart';
 import '../features/exercises/exercise_picker_screen.dart';
