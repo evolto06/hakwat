@@ -4,6 +4,7 @@ import '../data/database.dart';
 import '../data/library_repositories.dart';
 import '../data/stats.dart';
 import '../data/workout_repository.dart';
+import '../features/train/training_week.dart';
 import '../services/rest_alerts.dart';
 
 final databaseProvider = Provider<AppDatabase>((ref) {
@@ -55,6 +56,16 @@ final previousSetsProvider = FutureProvider.autoDispose
 
 final routinesProvider = StreamProvider<List<Routine>>(
   (ref) => ref.watch(routineRepositoryProvider).watchAll(),
+);
+
+/// How many exercises each routine has, by routine ID.
+final routineSizesProvider = StreamProvider<Map<String, int>>(
+  (ref) => ref.watch(routineRepositoryProvider).watchSizes(),
+);
+
+/// When each routine was last finished, by routine ID.
+final routinesLastDoneProvider = Provider<Map<String, DateTime>>(
+  (ref) => lastDoneByRoutine(ref.watch(logProvider).value ?? const []),
 );
 final routineDetailProvider = StreamProvider.autoDispose
     .family<RoutineDetail?, String>(

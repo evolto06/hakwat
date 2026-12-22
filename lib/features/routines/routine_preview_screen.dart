@@ -6,7 +6,8 @@ import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/format.dart';
 import '../../core/widgets.dart';
-import '../workout/workout_button.dart';
+import '../../data/database.dart';
+import '../workout/start_workout.dart';
 
 class RoutinePreviewScreen extends ConsumerWidget {
   const RoutinePreviewScreen({super.key, required this.routineId});
@@ -15,7 +16,7 @@ class RoutinePreviewScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final detail = ref.watch(routineDetailProvider(routineId)).value;
-    final hasOpenWorkout = ref.watch(openWorkoutProvider).value != null;
+    final openWorkout = ref.watch(openWorkoutProvider).value;
     final exercises = detail?.exercises ?? const [];
     final gymNames = ref.watch(gymNamesProvider);
 
@@ -28,6 +29,7 @@ class RoutinePreviewScreen extends ConsumerWidget {
             tooltip: 'Edit',
             onPressed: () => context.push('/routine-editor?id=$routineId'),
           ),
+          if (detail != null) _Menu(routine: detail.routine),
         ],
       ),
       body: exercises.isEmpty
@@ -72,26 +74,59 @@ class RoutinePreviewScreen extends ConsumerWidget {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
           child: FilledButton(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(56),
-              textStyle: archivo(size: 16, weight: 700),
-              disabledBackgroundColor: AppColors.card,
-              disabledForegroundColor: AppColors.textSecondary,
-              shape: const RoundedRectangleBorder(
-                borderRadius: BorderRadius.all(AppRadii.card),
-              ),
-            ),
-            onPressed: hasOpenWorkout || detail == null
+            style: primaryButtonStyle,
+            onPressed: detail == null
                 ? null
-                : () => startRoutineWorkout(context, ref, routineId),
+                : openWorkout == null
+                ? () => startWorkout(context, ref, routineId: routineId)
+                : () => context.push('/workout/${openWorkout.id}'),
             child: Text(
-              hasOpenWorkout
-                  ? 'Finish your open workout first'
-                  : 'Start workout',
+              openWorkout == null ? 'Start workout' : 'Resume open workout',
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+class _Menu extends ConsumerWidget {
+  const _Menu({required this.routine});
+  final Routine routine;
+
+  Future<void> _duplicate(BuildContext context, WidgetRef ref) async {
+    final id = await ref.read(routineRepositoryProvider).duplicate(routine.id);
+    if (context.mounted) context.pushReplacement('/routine/$id');
+  }
+
+  Future<void> _delete(BuildContext context, WidgetRef ref) async {
+    final ok = await confirm(
+      context,
+      title: 'Delete ${routine.name}?',
+      message: 'Past workouts from this routine stay in your history.',
+      action: 'Delete',
+      destructive: true,
+    );
+    if (!ok || !context.mounted) return;
+    final repo = ref.read(routineRepositoryProvider);
+    context.pop();
+    await repo.delete(routine.id);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return PopupMenuButton<void>(
+      tooltip: 'Routine options',
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          onTap: () => _duplicate(context, ref),
+          child: const Text('Duplicate'),
+        ),
+        PopupMenuItem(
+          onTap: () => _delete(context, ref),
+          child: const Text('Delete'),
+        ),
+      ],
     );
   }
 }
