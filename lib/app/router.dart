@@ -2,19 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../features/drawer/backup_screen.dart';
-import '../features/stats/bodyweight_screen.dart';
-import '../features/drawer/settings_screen.dart';
 import '../features/exercises/exercise_library_screen.dart';
 import '../features/exercises/exercise_picker_screen.dart';
 import '../features/exercises/gyms_screen.dart';
-import '../features/log/log_screen.dart';
+import '../features/history/history_screen.dart';
 import '../features/history/workout_detail_screen.dart';
 import '../features/routines/routine_editor_screen.dart';
 import '../features/routines/routine_preview_screen.dart';
-import '../features/routines/routines_screen.dart';
+import '../features/settings/settings_screen.dart';
+import '../features/stats/bodyweight_screen.dart';
+import '../features/stats/progress_screen.dart';
 import '../features/stats/stat_detail_screen.dart';
-import '../features/stats/stats_screen.dart';
+import '../features/train/train_screen.dart';
 import '../features/workout/workout_editor_screen.dart';
 import 'shell.dart';
 
@@ -24,32 +23,24 @@ final routerProvider = Provider<GoRouter>((ref) {
   return router;
 });
 
+StatefulShellBranch _tab(String path, Widget screen) => StatefulShellBranch(
+  routes: [GoRoute(path: path, builder: (_, _) => screen)],
+);
+
 GoRouter _createRouter() => GoRouter(
-  initialLocation: '/log',
+  initialLocation: '/train',
   routes: [
     StatefulShellRoute.indexedStack(
       builder: (context, state, shell) => AppShell(shell: shell),
       branches: [
-        StatefulShellBranch(
-          routes: [GoRoute(path: '/log', builder: (_, _) => const LogScreen())],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/routines',
-              builder: (_, _) => const RoutinesScreen(),
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(path: '/stats', builder: (_, _) => const StatsScreen()),
-          ],
-        ),
+        _tab('/train', const TrainScreen()),
+        _tab('/history', const HistoryScreen()),
+        _tab('/progress', const ProgressScreen()),
+        _tab('/exercises', const ExerciseLibraryScreen()),
       ],
     ),
-    // The workout screen slides up over the tabs, matching the chevron on the
-    // Start/Resume button.
+    // The workout screen slides up over the tabs, and its chevron puts it back
+    // down.
     GoRoute(
       path: '/workout/:id',
       pageBuilder: (context, state) => CustomTransitionPage(
@@ -85,14 +76,9 @@ GoRouter _createRouter() => GoRouter(
       path: '/exercise-picker',
       builder: (_, _) => const ExercisePickerScreen(),
     ),
-    GoRoute(
-      path: '/exercises',
-      builder: (_, _) => const ExerciseLibraryScreen(),
-    ),
     GoRoute(path: '/gyms', builder: (_, _) => const GymsScreen()),
     GoRoute(path: '/bodyweight', builder: (_, _) => const BodyweightScreen()),
     GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
-    GoRoute(path: '/backup', builder: (_, _) => const BackupScreen()),
     GoRoute(
       path: '/stat/:name',
       builder: (_, state) =>

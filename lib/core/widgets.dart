@@ -6,45 +6,6 @@ import 'package:flutter/material.dart';
 import '../app/theme.dart';
 import 'format.dart';
 
-/// Lets a tab's app bar open the drawer on the scaffold that holds the tabs.
-final shellScaffoldKey = GlobalKey<ScaffoldState>();
-
-class MenuButton extends StatelessWidget {
-  const MenuButton({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      icon: const Icon(Icons.menu),
-      tooltip: 'Menu',
-      onPressed: () => shellScaffoldKey.currentState?.openDrawer(),
-    );
-  }
-}
-
-/// The title of a tab, in the condensed display cut.
-class TabTitle extends StatelessWidget {
-  const TabTitle(this.text, {super.key});
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      text,
-      maxLines: 1,
-      overflow: TextOverflow.fade,
-      softWrap: false,
-      style: AppText.display.copyWith(
-        fontSize: 38,
-        color: AppColors.textPrimary,
-      ),
-    );
-  }
-}
-
-/// Toolbar height for tabs, which carry the larger [TabTitle].
-const tabToolbarHeight = 68.0;
-
 /// The top of a tab: its name in the condensed display cut, with any actions on
 /// the right.
 class TabHeader extends StatelessWidget {
@@ -418,9 +379,8 @@ class PinEstimateNote extends StatelessWidget {
 }
 
 class SectionHeader extends StatelessWidget {
-  const SectionHeader(this.text, {super.key, this.trailing, this.action});
+  const SectionHeader(this.text, {super.key, this.action});
   final String text;
-  final String? trailing;
   final Widget? action;
 
   @override
@@ -442,7 +402,6 @@ class SectionHeader extends StatelessWidget {
                 child: Text(text, style: AppText.sectionLabel),
               ),
             ),
-            if (trailing != null) Text(trailing!, style: AppText.meta),
             ?action,
           ],
         ),
