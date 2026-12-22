@@ -86,6 +86,33 @@ String formatClock(Duration duration) {
   return '$minutes:$seconds';
 }
 
+/// The running clock. A workout left open for days would read like 727:06:10,
+/// so after a day it shows the date it started instead.
+String formatElapsed(DateTime start, DateTime now) {
+  final elapsed = now.difference(start);
+  return elapsed > const Duration(hours: 24)
+      ? DateFormat.MMMd().format(start.toLocal())
+      : formatClock(elapsed);
+}
+
+/// `today`, `yesterday`, `12 days ago`, then the date after a month. Counts
+/// calendar days, so last night is yesterday even a few hours later.
+String formatDaysAgo(DateTime instant, DateTime now) {
+  final day = instant.toLocal();
+  final today = now.toLocal();
+  final days = DateTime.utc(
+    today.year,
+    today.month,
+    today.day,
+  ).difference(DateTime.utc(day.year, day.month, day.day)).inDays;
+  if (days <= 0) return 'today';
+  if (days == 1) return 'yesterday';
+  if (days <= 30) return '$days days ago';
+  return day.year == today.year
+      ? DateFormat.MMMd().format(day)
+      : DateFormat.yMMMd().format(day);
+}
+
 /// `6:00 PM to 7:47 PM`, adding the end date when a workout ran past midnight.
 String formatTimeRange(DateTime localStart, DateTime localEnd) {
   final time = DateFormat.jm();

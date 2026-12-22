@@ -119,8 +119,11 @@ abstract final class AppText {
   static final button = archivo(size: 15, weight: 700);
 }
 
-/// Keeps the last list rows clear of the Start/Resume button.
-const listBottomPadding = 96.0;
+/// Space after the last row of a scrolling screen.
+const listBottomPadding = 32.0;
+
+/// Space after the last row where a floating button covers the corner.
+const fabBottomPadding = 96.0;
 
 abstract final class AppRadii {
   static const sheet = Radius.circular(24);
@@ -129,6 +132,12 @@ abstract final class AppRadii {
   static const field = Radius.circular(10);
   static const plate = Radius.circular(3);
 }
+
+/// The one full-width action on a screen or card.
+final primaryButtonStyle = FilledButton.styleFrom(
+  minimumSize: const Size.fromHeight(56),
+  textStyle: archivo(size: 16, weight: 700),
+);
 
 ThemeData buildTheme() {
   const scheme = ColorScheme.dark(
@@ -156,26 +165,31 @@ ThemeData buildTheme() {
     onError: AppColors.onDanger,
   );
 
-  final textTheme = TextTheme(
-    displayLarge: AppText.display,
-    displayMedium: archivo(size: 44, weight: 800, width: AppFonts.condensed),
-    displaySmall: archivo(size: 36, weight: 800, width: AppFonts.condensed),
-    headlineLarge: archivo(size: 30, weight: 750),
-    headlineMedium: archivo(size: 26, weight: 750),
-    headlineSmall: archivo(size: 22, weight: 700),
-    titleLarge: archivo(size: 20, weight: 700),
-    titleMedium: archivo(size: 16, weight: 650),
-    titleSmall: archivo(size: 14, weight: 650),
-    bodyLarge: archivo(size: 16),
-    bodyMedium: archivo(size: 14),
-    bodySmall: archivo(size: 12),
-    labelLarge: archivo(size: 15, weight: 700),
-    labelMedium: archivo(size: 12, weight: 600),
-    labelSmall: archivo(size: 11, weight: 600),
-  ).apply(
-    bodyColor: AppColors.textPrimary,
-    displayColor: AppColors.textPrimary,
-  );
+  final textTheme =
+      TextTheme(
+        displayLarge: AppText.display,
+        displayMedium: archivo(
+          size: 44,
+          weight: 800,
+          width: AppFonts.condensed,
+        ),
+        displaySmall: archivo(size: 36, weight: 800, width: AppFonts.condensed),
+        headlineLarge: archivo(size: 30, weight: 750),
+        headlineMedium: archivo(size: 26, weight: 750),
+        headlineSmall: archivo(size: 22, weight: 700),
+        titleLarge: archivo(size: 20, weight: 700),
+        titleMedium: archivo(size: 16, weight: 650),
+        titleSmall: archivo(size: 14, weight: 650),
+        bodyLarge: archivo(size: 16),
+        bodyMedium: archivo(size: 14),
+        bodySmall: archivo(size: 12),
+        labelLarge: archivo(size: 15, weight: 700),
+        labelMedium: archivo(size: 12, weight: 600),
+        labelSmall: archivo(size: 11, weight: 600),
+      ).apply(
+        bodyColor: AppColors.textPrimary,
+        displayColor: AppColors.textPrimary,
+      );
 
   const roundedControl = RoundedRectangleBorder(
     borderRadius: BorderRadius.all(AppRadii.control),
@@ -293,13 +307,6 @@ ThemeData buildTheme() {
       thickness: 1,
       space: 1,
     ),
-    drawerTheme: const DrawerThemeData(
-      backgroundColor: AppColors.card,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.horizontal(right: AppRadii.sheet),
-      ),
-    ),
     dialogTheme: DialogThemeData(
       backgroundColor: AppColors.card,
       surfaceTintColor: Colors.transparent,
@@ -332,7 +339,11 @@ ThemeData buildTheme() {
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: AppColors.textPrimary,
-      contentTextStyle: archivo(size: 14, weight: 500, color: AppColors.background),
+      contentTextStyle: archivo(
+        size: 14,
+        weight: 500,
+        color: AppColors.background,
+      ),
       actionTextColor: AppColors.background,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.all(AppRadii.control),
@@ -393,7 +404,15 @@ ThemeData buildTheme() {
       fillColor: AppColors.field,
       hintStyle: archivo(color: AppColors.textSecondary),
       labelStyle: archivo(color: AppColors.textSecondary),
-      floatingLabelStyle: archivo(color: AppColors.accent),
+      floatingLabelStyle: WidgetStateTextStyle.resolveWith(
+        (states) => archivo(
+          color: states.contains(WidgetState.error)
+              ? AppColors.danger
+              : states.contains(WidgetState.focused)
+              ? AppColors.accent
+              : AppColors.textSecondary,
+        ),
+      ),
       border: const OutlineInputBorder(
         borderRadius: BorderRadius.all(AppRadii.field),
         borderSide: BorderSide.none,

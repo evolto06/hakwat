@@ -61,64 +61,103 @@ void main() {
     await settle(tester);
   }
 
+  Future<void> openTab(WidgetTester tester, String label) async {
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text(label),
+      ),
+    );
+    await settle(tester);
+  }
+
   testWidgets('empty states on a fresh install', (tester) async {
     await pumpApp(tester, loadMock: false);
-    expect(find.text('No workouts yet'), findsOneWidget);
+    expect(find.text('0 workouts this week'), findsOneWidget);
     expect(find.text('Start workout'), findsOneWidget);
+    expect(find.text('New routine'), findsOneWidget);
 
-    await tester.tap(find.text('Routines'));
+    await openTab(tester, 'History');
+    expect(find.text('No workouts yet'), findsOneWidget);
+    await tester.tap(find.text('Go to Train'));
     await settle(tester);
-    expect(find.text('No routines yet'), findsOneWidget);
-    expect(find.text('Start workout'), findsOneWidget);
+
+    await tester.tap(find.text('Start workout'));
+    await settle(tester);
+    expect(find.text('Add exercise'), findsOneWidget);
     await closeApp(tester, db);
   });
 
-  testWidgets('the Log tab matches the mockup', (tester) async {
+  testWidgets('the bottom bar is the only navigation', (tester) async {
     await pumpApp(tester);
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(NavigationDestination), findsNWidgets(4));
+    expect(find.byType(Drawer), findsNothing);
+    expect(find.byTooltip('Menu'), findsNothing);
+    expect(find.byType(FloatingActionButton), findsNothing);
+    await closeApp(tester, db);
+  });
+
+  testWidgets('back goes to Train before leaving the app', (tester) async {
+    await pumpApp(tester);
+    await openTab(tester, 'Progress');
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      2,
+    );
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      0,
+    );
+    await closeApp(tester, db);
+  });
+
+  testWidgets('an open workout can be resumed from every tab', (tester) async {
+    await pumpApp(tester);
+    for (final tab in ['Train', 'History', 'Progress', 'Exercises']) {
+      await openTab(tester, tab);
+      expect(find.text('Resume workout'), findsOneWidget, reason: tab);
+    }
+    await tester.tap(find.text('Resume workout'));
+    await settle(tester);
+    expect(find.text('Finish'), findsOneWidget);
+    await closeApp(tester, db);
+  });
+
+  testWidgets('History lists workouts under their month', (tester) async {
+    await pumpApp(tester);
+    await openTab(tester, 'History');
     expect(find.text('October'), findsOneWidget);
-    expect(find.text('October 2026'), findsOneWidget);
-    expect(find.text('8 workouts'), findsOneWidget);
+    expect(find.textContaining('8 workouts'), findsOneWidget);
     expect(find.text('Tonys Upper Minimalist'), findsOneWidget);
     expect(find.text('In progress'), findsOneWidget);
     expect(logLine(2, 'Tony Machine Fly'), findsWidgets);
-    expect(logLine(1, 'Tonys Cable Lat Raise'), findsWidgets);
     expect(find.textContaining('107 min'), findsOneWidget);
-    expect(find.textContaining('33 min'), findsOneWidget);
     expect(find.text('Fri'), findsWidgets);
     expect(find.text('30'), findsWidgets);
-    expect(find.text('Resume workout'), findsOneWidget);
     await closeApp(tester, db);
   });
 
-  testWidgets('the app bar follows the month in view', (tester) async {
+  testWidgets('the month in view stays at the top', (tester) async {
     await pumpApp(tester);
-    final list = find.descendant(
-      of: find.byType(ListView),
-      matching: find.byType(Scrollable),
-    );
+    await openTab(tester, 'History');
+    final list = find.byType(Scrollable).first;
     await tester.scrollUntilVisible(
-      find.text('September 2026'),
+      find.text('September'),
       300,
-      scrollable: list.first,
+      scrollable: list,
     );
-    await tester.drag(list.first, const Offset(0, -700));
+    await tester.drag(list, const Offset(0, -900));
     await settle(tester);
-    expect(
-      find.descendant(
-        of: find.byType(AppBar),
-        matching: find.text('September'),
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('October'), findsNothing);
+    expect(tester.getTopLeft(find.text('September')).dy, lessThan(40));
     await closeApp(tester, db);
   });
 
-  testWidgets('the Routines tab lists routines in mockup order', (
-    tester,
-  ) async {
+  testWidgets('Train lists routines in their own order', (tester) async {
     await pumpApp(tester);
-    await tester.tap(find.text('Routines'));
-    await settle(tester);
     final titles = [
       'Gladiator Upper',
       'Tonys Upper SARMS Focus',
@@ -130,51 +169,142 @@ void main() {
       'Tonys Back',
       'Full Body',
     ];
+    await tester.scrollUntilVisible(
+      find.text(titles.last),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await settle(tester);
     double? lastY;
     for (final title in titles) {
-      final y = tester.getTopLeft(find.text(title)).dy;
+      final y = tester.getTopLeft(find.text(title, skipOffstage: false)).dy;
       if (lastY != null) expect(y, greaterThan(lastY));
       lastY = y;
     }
-    expect(find.byIcon(Icons.more_horiz), findsWidgets);
     await closeApp(tester, db);
   });
 
-  testWidgets('routine menus open above the Start/Resume button', (
-    tester,
-  ) async {
+  testWidgets('a routine starts from its row in one tap', (tester) async {
+    await tester.runAsync(() async {
+      await replaceAllData(db, parseBackup(mock));
+      final open = await WorkoutRepository(db).watchOpen().first;
+      await WorkoutRepository(db).delete(open!.id);
+    });
+    await pumpApp(tester, loadMock: false);
+    expect(find.text('Up next'), findsOneWidget);
+    expect(find.text('Start an empty workout'), findsOneWidget);
+
+    final start = find.byTooltip('Start Tonys Legs B');
+    await tester.scrollUntilVisible(
+      start,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await settle(tester);
+    await tester.tap(start);
+    await settle(tester);
+    expect(find.text('Finish'), findsOneWidget);
+    expect(find.text('Tonys Legs B'), findsOneWidget);
+    await closeApp(tester, db);
+  });
+
+  testWidgets('a routine can be deleted from its page', (tester) async {
     await pumpApp(tester);
-    await tester.tap(find.text('Routines'));
+    final row = find.text('Gladiator Upper');
+    await tester.scrollUntilVisible(
+      row,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await settle(tester);
-
-    await tester.tap(find.byTooltip('Routine options').first);
+    await tester.tap(row);
     await settle(tester);
-    final root = tester.state<NavigatorState>(find.byType(Navigator).first);
-    expect(Navigator.of(tester.element(find.text('Duplicate'))), root);
+    expect(find.text('Resume open workout'), findsOneWidget);
 
+    await tester.tap(find.byTooltip('Routine options'));
+    await settle(tester);
     await tester.tap(find.text('Delete'));
     await settle(tester);
     expect(find.text('Delete Gladiator Upper?'), findsOneWidget);
     await tester.tap(find.text('Delete').last);
     await settle(tester);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 900));
+    await settle(tester);
+    expect(find.text('Tonys Upper SARMS Focus'), findsOneWidget);
     expect(find.text('Gladiator Upper'), findsNothing);
     await closeApp(tester, db);
   });
 
-  testWidgets('the Statistics tab has chevrons, not locks', (tester) async {
+  testWidgets('Progress shows figures that open their charts', (tester) async {
     await pumpApp(tester);
-    await tester.tap(find.text('Statistics'));
-    await settle(tester);
+    await openTab(tester, 'Progress');
     expect(find.text('Volume this week'), findsOneWidget);
-    expect(find.text('Overall'), findsOneWidget);
-    expect(find.text('Number of workouts'), findsOneWidget);
-    expect(find.text('Bodyweight'), findsOneWidget);
-    expect(find.byIcon(Icons.lock), findsNothing);
-    expect(find.byIcon(Icons.chevron_right), findsWidgets);
+    expect(find.text('Log weight'), findsOneWidget);
+    expect(find.text('Workouts'), findsOneWidget);
+    expect(find.text('Reps per set'), findsOneWidget);
 
     await tester.tap(find.text('Volume'));
     await settle(tester);
     expect(find.text('kg lifted per month'), findsOneWidget);
+    await closeApp(tester, db);
+  });
+
+  testWidgets('bodyweight can be logged from Progress', (tester) async {
+    await pumpApp(tester, loadMock: false);
+    await openTab(tester, 'Progress');
+    expect(find.text('Not logged yet'), findsOneWidget);
+    await tester.tap(find.text('Log weight'));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField).last, '81.5');
+    await tester.tap(find.text('Save'));
+    await settle(tester);
+    expect(find.text('81.5'), findsOneWidget);
+    expect(find.text('Bodyweight, today'), findsOneWidget);
+    await closeApp(tester, db);
+  });
+
+  testWidgets('an open workout shows one exercise at a time', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('Resume workout'));
+    await settle(tester);
+    // Only the Lat Raise still has a set to do, so only it is open.
+    expect(find.text('Add set'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Add set')).dy,
+      lessThan(780),
+      reason: 'the screen opens scrolled to the current exercise',
+    );
+
+    final first = find.text('Tony Machine Fly');
+    await tester.ensureVisible(first);
+    await settle(tester);
+    await tester.tap(first);
+    await settle(tester);
+    expect(find.text('Add set', skipOffstage: false), findsNWidgets(2));
+    await tester.ensureVisible(first);
+    await settle(tester);
+    await tester.tap(first);
+    await settle(tester);
+    expect(find.text('Add set', skipOffstage: false), findsOneWidget);
+    await closeApp(tester, db);
+  });
+
+  testWidgets('every tab fits a small phone with large text', (tester) async {
+    await pumpApp(tester);
+    tester.view.physicalSize = const Size(320 * 3, 640 * 3);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    // An overflow is reported as an exception, which fails the test.
+    for (final tab in ['Train', 'History', 'Progress', 'Exercises']) {
+      await openTab(tester, tab);
+      for (var i = 0; i < 6; i++) {
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, -400));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await settle(tester);
+    }
+    await tester.tap(find.text('Resume workout'));
+    await settle(tester);
     await closeApp(tester, db);
   });
 
@@ -187,7 +317,7 @@ void main() {
 
     expect(find.text('Tonys Upper Minimalist'), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.text('Tonys Cable Lat Raise · Tonys Gym'),
+      find.text('Tonys Cable Lat Raise'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
@@ -223,7 +353,11 @@ void main() {
     await settle(tester);
 
     expect(find.text('Start workout'), findsOneWidget);
-    expect(logLine(2, 'Tonys Cable Lat Raise'), findsOneWidget);
+    await openTab(tester, 'History');
+    expect(find.text('In progress'), findsNothing);
+    await tester.tap(find.text('Tonys Upper Minimalist'));
+    await settle(tester);
+    expect(find.text('12.5 kg × 11'), findsOneWidget);
     await closeApp(tester, db);
   });
 
@@ -233,7 +367,7 @@ void main() {
       await SettingsRepository(db).set(AppSettings.unitKey, 'lb');
     });
     await pumpApp(tester, loadMock: false);
-    await tester.tap(find.text('Statistics'));
+    await tester.tap(find.text('Progress'));
     await settle(tester);
     await tester.tap(find.text('Volume'));
     await settle(tester);
@@ -248,26 +382,32 @@ void main() {
 
     Finder inCard(String title, Finder finder) => find.descendant(
       of: find
-          .ancestor(of: find.text(title), matching: find.byType(Column))
+          .ancestor(of: find.text(title), matching: find.byType(Material))
           .first,
       matching: finder,
     );
 
-    const pulldown = 'Tonys Single Arm Lat Pulldown · Tonys Gym';
+    const pulldown = 'Tonys Single Arm Lat Pulldown';
     await tester.scrollUntilVisible(
       find.text(pulldown),
       200,
       scrollable: find.byType(Scrollable).first,
     );
     await settle(tester);
+    await tester.tap(find.text(pulldown));
+    await settle(tester);
     expect(inCard(pulldown, find.text('lb')), findsOneWidget);
 
-    const pushdown = 'Tonys Straight Bar Pushdown · Tonys Gym';
+    const pushdown = 'Tonys Straight Bar Pushdown';
     await tester.scrollUntilVisible(
       find.text(pushdown),
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    await settle(tester);
+    await tester.tap(find.text(pushdown));
+    await settle(tester);
+    await tester.ensureVisible(find.text(pushdown));
     await settle(tester);
     expect(inCard(pushdown, find.text('Pin')), findsOneWidget);
     expect(inCard(pushdown, find.textContaining('Pin 8 ×')), findsOneWidget);
@@ -281,18 +421,23 @@ void main() {
     await tester.tap(find.text('Resume workout'));
     await settle(tester);
 
-    const pushdown = 'Tonys Straight Bar Pushdown · Tonys Gym';
+    const pushdown = 'Tonys Straight Bar Pushdown';
     await tester.scrollUntilVisible(
       find.text(pushdown),
       200,
       scrollable: find.byType(Scrollable).first,
     );
     await settle(tester);
+    await tester.tap(find.text(pushdown));
+    await settle(tester);
 
     final card = find
-        .ancestor(of: find.text(pushdown), matching: find.byType(Column))
+        .ancestor(of: find.text(pushdown), matching: find.byType(Material))
         .first;
-    await tester.tap(find.descendant(of: card, matching: find.text('Add set')));
+    final addSet = find.descendant(of: card, matching: find.text('Add set'));
+    await tester.ensureVisible(addSet);
+    await settle(tester);
+    await tester.tap(addSet);
     await settle(tester);
     final fields = find.descendant(of: card, matching: find.byType(TextField));
     await tester.enterText(fields.at(fields.evaluate().length - 2), '11');
@@ -313,7 +458,7 @@ void main() {
 
   testWidgets('volume warns that pin sets are estimated', (tester) async {
     await pumpApp(tester);
-    await tester.tap(find.text('Statistics'));
+    await tester.tap(find.text('Progress'));
     await settle(tester);
     await tester.tap(find.text('Volume'));
     await settle(tester);
@@ -336,7 +481,7 @@ void main() {
       await repo.finish(id);
     });
     await pumpApp(tester, loadMock: false);
-    await tester.tap(find.text('Statistics'));
+    await tester.tap(find.text('Progress'));
     await settle(tester);
     await tester.tap(find.text('Volume'));
     await settle(tester);
@@ -348,10 +493,7 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester);
-    await tester.tap(find.byTooltip('Menu').first);
-    await settle(tester);
-    await tester.tap(find.text('Exercises'));
-    await settle(tester);
+    await openTab(tester, 'Exercises');
 
     final generic = find.byWidgetPredicate(
       (w) =>
@@ -380,6 +522,7 @@ void main() {
     await settle(tester);
     await tester.tap(find.text('Gladiator Fitness').last);
     await settle(tester);
+    await tester.ensureVisible(find.text('Save'));
     await tester.tap(find.text('Save'));
     await settle(tester);
     expect(
@@ -390,18 +533,46 @@ void main() {
     await closeApp(tester, db);
   });
 
-  testWidgets('dev tools appear in the drawer in debug builds', (tester) async {
-    await pumpApp(tester);
-    await tester.tap(find.byTooltip('Menu').first);
+  testWidgets('exercises can be searched and filtered', (tester) async {
+    await pumpApp(tester, loadMock: false);
+    await openTab(tester, 'Exercises');
+    await tester.enterText(find.byType(TextField), 'curl');
     await settle(tester);
-    expect(find.text('Exercises'), findsOneWidget);
-    expect(find.text('Gyms'), findsOneWidget);
-    expect(find.text('Export and restore'), findsOneWidget);
-    expect(find.text('Dev tools'), findsOneWidget);
+    expect(find.text('Hammer Curl'), findsOneWidget);
+    expect(find.text('Bench Press'), findsNothing);
 
-    await tester.tap(find.text('Clear all data'));
+    final chest = find.widgetWithText(FilterChip, 'Chest');
+    await tester.ensureVisible(chest);
     await settle(tester);
-    expect(find.text('No workouts yet'), findsOneWidget);
+    await tester.tap(chest);
+    await settle(tester);
+    expect(find.text('No matches'), findsOneWidget);
+    await closeApp(tester, db);
+  });
+
+  testWidgets('settings holds data and dev tools', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.byTooltip('Settings'));
+    await settle(tester);
+    await tester.scrollUntilVisible(
+      find.text('Restore'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Export'), findsOneWidget);
+
+    final clear = find.text('Clear all data');
+    await tester.scrollUntilVisible(
+      clear,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await settle(tester);
+    await tester.tap(clear);
+    await settle(tester);
+    await tester.tap(find.byTooltip('Back'));
+    await settle(tester);
+    expect(find.text('0 workouts this week'), findsOneWidget);
     await closeApp(tester, db);
   });
 }

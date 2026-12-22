@@ -45,7 +45,7 @@ class GymsScreen extends ConsumerWidget {
               message: 'Add a gym to keep track of the machines that are only there.',
             )
           : ListView(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, listBottomPadding),
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, fabBottomPadding),
               children: [
                 for (final (index, gym) in gyms.indexed)
                   GroupedTile(

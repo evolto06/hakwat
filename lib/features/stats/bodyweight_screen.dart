@@ -10,6 +10,17 @@ import '../../core/format.dart';
 import '../../core/widgets.dart';
 import '../../data/database.dart';
 
+/// Adds a bodyweight entry, or edits [existing].
+Future<void> showBodyweightEntry(
+  BuildContext context, {
+  BodyweightEntry? existing,
+}) {
+  return showDialog<void>(
+    context: context,
+    builder: (_) => _EntryDialog(existing: existing),
+  );
+}
+
 class BodyweightScreen extends ConsumerWidget {
   const BodyweightScreen({super.key});
 
@@ -31,7 +42,7 @@ class BodyweightScreen extends ConsumerWidget {
       ),
       floatingActionButton: FloatingActionButton(
         tooltip: 'Add entry',
-        onPressed: () => _showEntryDialog(context),
+        onPressed: () => showBodyweightEntry(context),
         child: const Icon(Icons.add),
       ),
       body: entries.isEmpty
@@ -41,7 +52,7 @@ class BodyweightScreen extends ConsumerWidget {
               message: 'Tap + to log your bodyweight.',
             )
           : ListView.builder(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, listBottomPadding),
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, fabBottomPadding),
               itemCount: entries.length,
               itemBuilder: (context, index) {
                 final entry = entries[index];
@@ -55,22 +66,13 @@ class BodyweightScreen extends ConsumerWidget {
                     padding: const EdgeInsets.only(right: 8),
                     child: Text(
                       '${formatWeight(entry.weightKg, unit)} ${unit.label}',
+                      style: AppText.numeral(22),
                     ),
                   ),
-                  onTap: () => _showEntryDialog(context, existing: entry),
+                  onTap: () => showBodyweightEntry(context, existing: entry),
                 );
               },
             ),
-    );
-  }
-
-  Future<void> _showEntryDialog(
-    BuildContext context, {
-    BodyweightEntry? existing,
-  }) {
-    return showDialog<void>(
-      context: context,
-      builder: (_) => _EntryDialog(existing: existing),
     );
   }
 }

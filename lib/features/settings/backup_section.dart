@@ -12,14 +12,15 @@ import '../../app/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/backup.dart';
 
-class BackupScreen extends ConsumerStatefulWidget {
-  const BackupScreen({super.key});
+/// Export and restore, as a group of rows in Settings.
+class BackupSection extends ConsumerStatefulWidget {
+  const BackupSection({super.key});
 
   @override
-  ConsumerState<BackupScreen> createState() => _BackupScreenState();
+  ConsumerState<BackupSection> createState() => _BackupSectionState();
 }
 
-class _BackupScreenState extends ConsumerState<BackupScreen> {
+class _BackupSectionState extends ConsumerState<BackupSection> {
   bool _busy = false;
 
   Future<void> _run(Future<void> Function() action) async {
@@ -79,9 +80,8 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     ref.read(restTimerProvider.notifier).stop();
     await replaceAllData(ref.read(databaseProvider), backup);
     if (mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Data restored')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Data restored')));
     }
   }
 
@@ -95,7 +95,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('OK'),
+            child: const Text('Close'),
           ),
         ],
       ),
@@ -104,37 +104,32 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Export and restore')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          GroupedTile(
-            index: 0,
-            count: 2,
-            title: const Text('Export'),
-            subtitle: const Text(
-              'Save everything to a JSON file you can share',
-            ),
-            trailing: const Padding(
-              padding: EdgeInsets.only(right: 8),
-              child: Icon(Icons.ios_share, color: AppColors.accent),
-            ),
-            onTap: _busy ? null : () => _run(_export),
+    const iconPadding = EdgeInsets.only(right: 8);
+    return Column(
+      children: [
+        GroupedTile(
+          index: 0,
+          count: 2,
+          title: const Text('Export'),
+          subtitle: const Text('Save everything to a JSON file you can share'),
+          trailing: const Padding(
+            padding: iconPadding,
+            child: Icon(Icons.ios_share, color: AppColors.textSecondary),
           ),
-          GroupedTile(
-            index: 1,
-            count: 2,
-            title: const Text('Restore'),
-            subtitle: const Text('Replace all data from an export file'),
-            trailing: const Padding(
-              padding: EdgeInsets.only(right: 8),
-              child: Icon(Icons.restore, color: AppColors.accent),
-            ),
-            onTap: _busy ? null : () => _run(_restore),
+          onTap: _busy ? null : () => _run(_export),
+        ),
+        GroupedTile(
+          index: 1,
+          count: 2,
+          title: const Text('Restore'),
+          subtitle: const Text('Replace all data from an export file'),
+          trailing: const Padding(
+            padding: iconPadding,
+            child: Icon(Icons.restore, color: AppColors.textSecondary),
           ),
-        ],
-      ),
+          onTap: _busy ? null : () => _run(_restore),
+        ),
+      ],
     );
   }
 }
